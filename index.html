@@ -2074,7 +2074,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v140</span>
+        <span class="version" id="version">v142</span>
       </header>
 
       <div class="filtres">
@@ -2647,6 +2647,11 @@
   var boutonEnvoyer = document.getElementById('connexion-envoyer');
   var messageConnexion = document.getElementById('connexion-message');
   var boutonDeconnexion = document.getElementById('profil-deconnexion');
+  var etapeCode = document.getElementById('connexion-etape-code');
+  var champCode = document.getElementById('connexion-code');
+  var boutonValiderCode = document.getElementById('connexion-valider-code');
+  var emailEnAttente = '';
+  var utilisateurActuel = null;
 
   function afficherMessageConnexion(texte, estErreur) {
     messageConnexion.textContent = texte;
@@ -2683,8 +2688,36 @@
         if (res.error) {
           afficherMessageConnexion('Erreur : ' + res.error.message, true);
         } else {
-          afficherMessageConnexion('Lien envoyé ! Regarde ta boîte mail (' + email + ') et clique sur le lien pour te connecter.', false);
+          emailEnAttente = email;
+          champEmail.disabled = true;
+          boutonEnvoyer.hidden = true;
+          if (etapeCode) etapeCode.hidden = false;
+          afficherMessageConnexion('Code envoyé à ' + email + '. Regarde ta boîte mail (même depuis ton téléphone) et saisis le code ici.', false);
+          if (champCode) champCode.focus();
         }
+      });
+    });
+  }
+
+  if (boutonValiderCode) {
+    boutonValiderCode.addEventListener('click', function () {
+      var code = (champCode.value || '').trim();
+      if (!code) {
+        afficherMessageConnexion('Entre le code reçu par email.', true);
+        return;
+      }
+      boutonValiderCode.disabled = true;
+      afficherMessageConnexion('Vérification…', false);
+      sb.auth.verifyOtp({
+        email: emailEnAttente,
+        token: code,
+        type: 'email'
+      }).then(function (res) {
+        boutonValiderCode.disabled = false;
+        if (res.error) {
+          afficherMessageConnexion('Code invalide ou expiré : ' + res.error.message, true);
+        }
+        // Si succès, onAuthStateChange masque l'écran automatiquement.
       });
     });
   }
@@ -2698,14 +2731,155 @@
   }
 
   sb.auth.onAuthStateChange(function (evenement, session) {
-    if (session) { masquerEcranConnexion(); }
-    else { montrerEcranConnexion(); }
+    if (session) {
+      masquerEcranConnexion();
+      synchroniserApresConnexion(session.user);
+    } else {
+      utilisateurActuel = null;
+      montrerEcranConnexion();
+    }
   });
 
   sb.auth.getSession().then(function (res) {
-    if (res.data && res.data.session) { masquerEcranConnexion(); }
-    else { montrerEcranConnexion(); }
+    var session = res.data && res.data.session;
+    if (session) {
+      masquerEcranConnexion();
+      synchroniserApresConnexion(session.user);
+    } else {
+      montrerEcranConnexion();
+    }
   });
+
+  /* ---------------------------------------------------------------
+     Synchro Supabase — conversion entre le format local (lieux/
+     CATEGORIES/monProfil) et les tables Supabase (places/categories/
+     profiles). Politique : le dernier écrit gagne (pas de fusion fine).
+  --------------------------------------------------------------- */
+
+  function ligneVersLieu(r) {
+    return {
+      identifiant: r.id,
+      nom: r.nom || '',
+      adresse: r.adresse || '',
+      lat: r.lat,
+      lng: r.lng,
+      categories: r.categories || [],
+      note: r.note || 0,
+      commentaire: r.commentaire || '',
+      tags: r.tags || [],
+      dates: r.dates || [],
+      pays: r.pays || [],
+      amis: r.amis || [],
+      amisManuels: r.amis_manuels || []
+    };
+  }
+
+  function lieuVersLigne(l, idUtilisateur) {
+    return {
+      user_id: idUtilisateur,
+      id: l.identifiant,
+      nom: l.nom || '',
+      adresse: l.adresse || '',
+      lat: (typeof l.lat === 'number') ? l.lat : null,
+      lng: (typeof l.lng === 'number') ? l.lng : null,
+      categories: l.categories || [],
+      note: l.note || 0,
+      commentaire: l.commentaire || '',
+      tags: l.tags || [],
+      dates: l.dates || [],
+      pays: l.pays || [],
+      amis: l.amis || [],
+      amis_manuels: l.amisManuels || []
+    };
+  }
+
+  function pousserLieuxVersSupabase() {
+    if (!utilisateurActuel) return;
+    var idUtilisateur = utilisateurActuel;
+    var idsActuels = lieux.map(function (l) { return l.identifiant; });
+    var lignes = lieux.map(function (l) { return lieuVersLigne(l, idUtilisateur); });
+    if (lignes.length) {
+      sb.from('places').upsert(lignes, { onConflict: 'user_id,id' }).then(function () {});
+    }
+    sb.from('places').select('id').eq('user_id', idUtilisateur).then(function (res) {
+      if (res.error || !res.data) return;
+      var aSupprimer = res.data.map(function (r) { return r.id; })
+        .filter(function (id) { return idsActuels.indexOf(id) === -1; });
+      if (aSupprimer.length) {
+        sb.from('places').delete().eq('user_id', idUtilisateur).in('id', aSupprimer).then(function () {});
+      }
+    });
+  }
+
+  function pousserCatsVersSupabase() {
+    if (!utilisateurActuel) return;
+    var idUtilisateur = utilisateurActuel;
+    var idsActuels = CATEGORIES.map(function (c) { return c.id; });
+    var lignes = CATEGORIES.map(function (c) {
+      return { user_id: idUtilisateur, id: c.id, nom: c.nom, couleur: c.couleur, icone: c.icone || c.id };
+    });
+    if (lignes.length) {
+      sb.from('categories').upsert(lignes, { onConflict: 'user_id,id' }).then(function () {});
+    }
+    sb.from('categories').select('id').eq('user_id', idUtilisateur).then(function (res) {
+      if (res.error || !res.data) return;
+      var aSupprimer = res.data.map(function (r) { return r.id; })
+        .filter(function (id) { return idsActuels.indexOf(id) === -1; });
+      if (aSupprimer.length) {
+        sb.from('categories').delete().eq('user_id', idUtilisateur).in('id', aSupprimer).then(function () {});
+      }
+    });
+  }
+
+  function pousserProfilVersSupabase() {
+    if (!utilisateurActuel) return;
+    sb.from('profiles').upsert({
+      id: utilisateurActuel,
+      pseudo: monProfil.pseudo || '',
+      photo_url: monProfil.photo || null
+    }).then(function () {});
+  }
+
+  function synchroniserApresConnexion(utilisateur) {
+    utilisateurActuel = utilisateur.id;
+
+    sb.from('profiles').select('*').eq('id', utilisateur.id).maybeSingle().then(function (res) {
+      if (res.error) return;
+      if (res.data) {
+        if (res.data.pseudo) monProfil.pseudo = res.data.pseudo;
+        if (res.data.photo_url) monProfil.photo = res.data.photo_url;
+        try { localStorage.setItem(CLE_PROFIL, JSON.stringify(monProfil)); } catch (e) {}
+        if (typeof dessinerProfil === 'function') dessinerProfil();
+      } else {
+        pousserProfilVersSupabase();
+      }
+    });
+
+    sb.from('categories').select('*').eq('user_id', utilisateur.id).then(function (res) {
+      if (res.error) return;
+      if (res.data && res.data.length) {
+        CATEGORIES = res.data.map(function (c) {
+          return { id: c.id, nom: c.nom, couleur: c.couleur, icone: c.icone || c.id };
+        });
+        try { localStorage.setItem(CLE_CATS, JSON.stringify(CATEGORIES)); } catch (e) {}
+        if (typeof dessinerCats === 'function') dessinerCats();
+      } else if (CATEGORIES && CATEGORIES.length) {
+        pousserCatsVersSupabase();
+      }
+    });
+
+    sb.from('places').select('*').eq('user_id', utilisateur.id).then(function (res) {
+      if (res.error) return;
+      if (res.data && res.data.length) {
+        lieux = res.data.map(ligneVersLieu);
+        try { localStorage.setItem(CLE, JSON.stringify(lieux)); } catch (e) {}
+      } else if (lieux && lieux.length) {
+        pousserLieuxVersSupabase();
+      }
+      if (typeof rafraichir === 'function') rafraichir();
+      if (typeof cadrer === 'function') cadrer();
+    });
+  }
 
   /* ---------------------------------------------------------------
      Données
@@ -3414,6 +3588,7 @@
 
   function enregistrerCats() {
     try { localStorage.setItem(CLE_CATS, JSON.stringify(CATEGORIES)); } catch (e) {}
+    pousserCatsVersSupabase();
   }
 
   function dessinerCats() {
@@ -3703,6 +3878,7 @@
     } catch (e) {
       annoncer('Sauvegarde impossible. Utilise le bouton ↓ pour garder une copie.');
     }
+    pousserLieuxVersSupabase();
     return Promise.resolve();
   }
 
@@ -4869,6 +5045,7 @@
 
   function enregistrerProfil() {
     try { localStorage.setItem(CLE_PROFIL, JSON.stringify(monProfil)); } catch (e) {}
+    pousserProfilVersSupabase();
   }
 
   /* Données factices en attendant le vrai système de comptes/amis (voir fiche
