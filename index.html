@@ -2074,7 +2074,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v143</span>
+        <span class="version" id="version">v144</span>
       </header>
 
       <div class="filtres">
@@ -2756,6 +2756,13 @@
      profiles). Politique : le dernier écrit gagne (pas de fusion fine).
   --------------------------------------------------------------- */
 
+  function verifierSync(res) {
+    if (res && res.error) {
+      try { console.error('Synchro Supabase :', res.error); } catch (e) {}
+      annoncer('Synchro Supabase impossible : ' + res.error.message);
+    }
+  }
+
   function ligneVersLieu(r) {
     return {
       identifiant: r.id,
@@ -2799,14 +2806,15 @@
     var idsActuels = lieux.map(function (l) { return l.identifiant; });
     var lignes = lieux.map(function (l) { return lieuVersLigne(l, idUtilisateur); });
     if (lignes.length) {
-      sb.from('places').upsert(lignes, { onConflict: 'user_id,id' }).then(function () {});
+      sb.from('places').upsert(lignes, { onConflict: 'user_id,id' }).then(verifierSync);
     }
     sb.from('places').select('id').eq('user_id', idUtilisateur).then(function (res) {
-      if (res.error || !res.data) return;
+      if (res.error) { verifierSync(res); return; }
+      if (!res.data) return;
       var aSupprimer = res.data.map(function (r) { return r.id; })
         .filter(function (id) { return idsActuels.indexOf(id) === -1; });
       if (aSupprimer.length) {
-        sb.from('places').delete().eq('user_id', idUtilisateur).in('id', aSupprimer).then(function () {});
+        sb.from('places').delete().eq('user_id', idUtilisateur).in('id', aSupprimer).then(verifierSync);
       }
     });
   }
@@ -2819,14 +2827,15 @@
       return { user_id: idUtilisateur, id: c.id, nom: c.nom, couleur: c.couleur, icone: c.icone || c.id };
     });
     if (lignes.length) {
-      sb.from('categories').upsert(lignes, { onConflict: 'user_id,id' }).then(function () {});
+      sb.from('categories').upsert(lignes, { onConflict: 'user_id,id' }).then(verifierSync);
     }
     sb.from('categories').select('id').eq('user_id', idUtilisateur).then(function (res) {
-      if (res.error || !res.data) return;
+      if (res.error) { verifierSync(res); return; }
+      if (!res.data) return;
       var aSupprimer = res.data.map(function (r) { return r.id; })
         .filter(function (id) { return idsActuels.indexOf(id) === -1; });
       if (aSupprimer.length) {
-        sb.from('categories').delete().eq('user_id', idUtilisateur).in('id', aSupprimer).then(function () {});
+        sb.from('categories').delete().eq('user_id', idUtilisateur).in('id', aSupprimer).then(verifierSync);
       }
     });
   }
@@ -2837,14 +2846,14 @@
       id: utilisateurActuel,
       pseudo: monProfil.pseudo || '',
       photo_url: monProfil.photo || null
-    }).then(function () {});
+    }).then(verifierSync);
   }
 
   function synchroniserApresConnexion(utilisateur) {
     utilisateurActuel = utilisateur.id;
 
     sb.from('profiles').select('*').eq('id', utilisateur.id).maybeSingle().then(function (res) {
-      if (res.error) return;
+      if (res.error) { verifierSync(res); return; }
       if (res.data) {
         if (res.data.pseudo) monProfil.pseudo = res.data.pseudo;
         if (res.data.photo_url) monProfil.photo = res.data.photo_url;
@@ -2856,7 +2865,7 @@
     });
 
     sb.from('categories').select('*').eq('user_id', utilisateur.id).then(function (res) {
-      if (res.error) return;
+      if (res.error) { verifierSync(res); return; }
       if (res.data && res.data.length) {
         CATEGORIES = res.data.map(function (c) {
           return { id: c.id, nom: c.nom, couleur: c.couleur, icone: c.icone || c.id };
@@ -2869,7 +2878,7 @@
     });
 
     sb.from('places').select('*').eq('user_id', utilisateur.id).then(function (res) {
-      if (res.error) return;
+      if (res.error) { verifierSync(res); return; }
       if (res.data && res.data.length) {
         lieux = res.data.map(ligneVersLieu);
         try { localStorage.setItem(CLE, JSON.stringify(lieux)); } catch (e) {}
