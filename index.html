@@ -69,7 +69,11 @@
     color: var(--texte);
     -webkit-font-smoothing: antialiased;
     overscroll-behavior: none;
+    overflow: hidden;
   }
+  /* Les zones qui défilent ne doivent jamais « passer la main » à la page :
+     sinon, en bout de liste, tout l'écran rebondit (trackpad Mac). */
+  .panneau, .liste, .feuille, .volet, .volet-corps { overscroll-behavior: contain; }
 
   button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
@@ -2074,7 +2078,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v144</span>
+        <span class="version" id="version">v145</span>
       </header>
 
       <div class="filtres">
