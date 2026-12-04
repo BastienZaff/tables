@@ -396,7 +396,7 @@
     position: relative;
   }
   .profil-avatar:hover { filter: brightness(.97); }
-  .profil-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .profil-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .profil-avatar::after {
     content: '';
     position: absolute;
@@ -2123,7 +2123,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v152</span>
+        <span class="version" id="version">v153</span>
       </header>
 
       <div class="filtres">
