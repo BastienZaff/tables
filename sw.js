@@ -1,7 +1,7 @@
 /* Dévoreur Explorer — fonctionnement hors connexion.
    Change le numéro de version ci-dessous après chaque modification. */
 
-var VERSION = 'tables-v145';
+var VERSION = 'tables-v146';
 
 var COQUILLE = [
   './',

@@ -2078,7 +2078,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v145</span>
+        <span class="version" id="version">v146</span>
       </header>
 
       <div class="filtres">
@@ -2728,19 +2728,50 @@
 
   if (boutonDeconnexion) {
     boutonDeconnexion.addEventListener('click', function () {
+      try { localStorage.setItem('tables:deconnexion-volontaire', '1'); } catch (e) {}
       sb.auth.signOut().then(function () {
         window.location.reload();
       });
     });
   }
 
+  // Demande au navigateur de ne pas effacer les données du site (dont la session).
+  function demanderStockagePersistant() {
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  // Si on a été déconnecté sans l'avoir demandé, on garde la cause pour l'afficher.
+  function afficherCauseDeconnexion() {
+    var cause = '';
+    try { cause = localStorage.getItem('tables:cause-deconnexion') || ''; } catch (e) {}
+    if (cause) {
+      afficherMessageConnexion('Tu as été déconnecté automatiquement (' + cause + '). Reconnecte-toi avec un nouveau code.', true);
+    }
+  }
+
   sb.auth.onAuthStateChange(function (evenement, session) {
     if (session) {
+      try { localStorage.removeItem('tables:cause-deconnexion'); } catch (e) {}
       masquerEcranConnexion();
+      demanderStockagePersistant();
       synchroniserApresConnexion(session.user);
     } else {
+      if (evenement === 'SIGNED_OUT') {
+        try {
+          if (localStorage.getItem('tables:deconnexion-volontaire')) {
+            localStorage.removeItem('tables:deconnexion-volontaire');
+          } else {
+            localStorage.setItem('tables:cause-deconnexion', evenement + ', ' + new Date().toLocaleString('fr-FR'));
+          }
+        } catch (e) {}
+      }
       utilisateurActuel = null;
       montrerEcranConnexion();
+      afficherCauseDeconnexion();
     }
   });
 
@@ -2748,9 +2779,11 @@
     var session = res.data && res.data.session;
     if (session) {
       masquerEcranConnexion();
+      demanderStockagePersistant();
       synchroniserApresConnexion(session.user);
     } else {
       montrerEcranConnexion();
+      afficherCauseDeconnexion();
     }
   });
 
