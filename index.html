@@ -2078,7 +2078,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v146</span>
+        <span class="version" id="version">v147</span>
       </header>
 
       <div class="filtres">
@@ -2770,6 +2770,8 @@
         } catch (e) {}
       }
       utilisateurActuel = null;
+      synchroPrete = false;
+      synchroEnCours = false;
       montrerEcranConnexion();
       afficherCauseDeconnexion();
     }
@@ -2837,91 +2839,164 @@
     };
   }
 
+  /* Garde-fous de la synchro (ajoutés v147) :
+     - rien n'est envoyé tant que la première lecture distante n'a pas réussi ;
+     - on ne supprime côté Supabase QUE ce que cet appareil connaissait et
+       qu'il n'a plus (jamais « tout ce qui manque » : un autre appareil a pu
+       ajouter des adresses entre-temps) ;
+     - les données locales d'un autre compte ne sont jamais mélangées. */
+  var synchroPrete = false;
+  var synchroEnCours = false;
+
+  function lireIds(cle) {
+    try { return JSON.parse(localStorage.getItem(cle + ':' + utilisateurActuel)) || []; } catch (e) { return []; }
+  }
+  function ecrireIds(cle, ids) {
+    try { localStorage.setItem(cle + ':' + utilisateurActuel, JSON.stringify(ids)); } catch (e) {}
+  }
+
   function pousserLieuxVersSupabase() {
-    if (!utilisateurActuel) return;
+    if (!utilisateurActuel || !synchroPrete) return;
     var idUtilisateur = utilisateurActuel;
     var idsActuels = lieux.map(function (l) { return l.identifiant; });
+    var connus = lireIds('tables:ids-lieux');
+    var aSupprimer = connus.filter(function (i) { return idsActuels.indexOf(i) === -1; });
     var lignes = lieux.map(function (l) { return lieuVersLigne(l, idUtilisateur); });
-    if (lignes.length) {
-      sb.from('places').upsert(lignes, { onConflict: 'user_id,id' }).then(verifierSync);
-    }
-    sb.from('places').select('id').eq('user_id', idUtilisateur).then(function (res) {
-      if (res.error) { verifierSync(res); return; }
-      if (!res.data) return;
-      var aSupprimer = res.data.map(function (r) { return r.id; })
-        .filter(function (id) { return idsActuels.indexOf(id) === -1; });
-      if (aSupprimer.length) {
-        sb.from('places').delete().eq('user_id', idUtilisateur).in('id', aSupprimer).then(verifierSync);
-      }
+    var envoi = lignes.length ? sb.from('places').upsert(lignes, { onConflict: 'user_id,id' }) : Promise.resolve({});
+    var suppr = aSupprimer.length ? sb.from('places').delete().eq('user_id', idUtilisateur).in('id', aSupprimer) : Promise.resolve({});
+    Promise.all([envoi, suppr]).then(function (r) {
+      verifierSync(r[0]); verifierSync(r[1]);
+      if (r[0].error) return;
+      ecrireIds('tables:ids-lieux', r[1].error ? idsActuels.concat(aSupprimer) : idsActuels);
     });
   }
 
   function pousserCatsVersSupabase() {
-    if (!utilisateurActuel) return;
+    if (!utilisateurActuel || !synchroPrete) return;
     var idUtilisateur = utilisateurActuel;
     var idsActuels = CATEGORIES.map(function (c) { return c.id; });
+    var connus = lireIds('tables:ids-cats');
+    var aSupprimer = connus.filter(function (i) { return idsActuels.indexOf(i) === -1; });
     var lignes = CATEGORIES.map(function (c) {
       return { user_id: idUtilisateur, id: c.id, nom: c.nom, couleur: c.couleur, icone: c.icone || c.id };
     });
-    if (lignes.length) {
-      sb.from('categories').upsert(lignes, { onConflict: 'user_id,id' }).then(verifierSync);
-    }
-    sb.from('categories').select('id').eq('user_id', idUtilisateur).then(function (res) {
-      if (res.error) { verifierSync(res); return; }
-      if (!res.data) return;
-      var aSupprimer = res.data.map(function (r) { return r.id; })
-        .filter(function (id) { return idsActuels.indexOf(id) === -1; });
-      if (aSupprimer.length) {
-        sb.from('categories').delete().eq('user_id', idUtilisateur).in('id', aSupprimer).then(verifierSync);
-      }
+    var envoi = lignes.length ? sb.from('categories').upsert(lignes, { onConflict: 'user_id,id' }) : Promise.resolve({});
+    var suppr = aSupprimer.length ? sb.from('categories').delete().eq('user_id', idUtilisateur).in('id', aSupprimer) : Promise.resolve({});
+    Promise.all([envoi, suppr]).then(function (r) {
+      verifierSync(r[0]); verifierSync(r[1]);
+      if (r[0].error) return;
+      ecrireIds('tables:ids-cats', r[1].error ? idsActuels.concat(aSupprimer) : idsActuels);
     });
   }
 
   function pousserProfilVersSupabase() {
-    if (!utilisateurActuel) return;
+    if (!utilisateurActuel || !synchroPrete) return;
     sb.from('profiles').upsert({
       id: utilisateurActuel,
       pseudo: monProfil.pseudo || '',
-      photo_url: monProfil.photo || null
-    }).then(verifierSync);
+      photo_url: monProfil.photo || null,
+      extra: {
+        recommandations: monProfil.recommandations || [],
+        topPays: monProfil.topPays || [],
+        plats: monProfil.plats || []
+      }
+    }).then(function (res) {
+      if (res && res.error && res.error.code === '23505') {
+        annoncer('Ce pseudo est déjà pris : choisis-en un autre.');
+        return;
+      }
+      verifierSync(res);
+    });
+  }
+
+  function viderDonneesLocales() {
+    lieux = [];
+    CATEGORIES = JSON.parse(JSON.stringify(CATEGORIES_PAR_DEFAUT));
+    monProfil = { pseudo: '', photo: '', recommandations: [], topPays: [], plats: [] };
+    try {
+      localStorage.removeItem(CLE);
+      localStorage.removeItem(CLE_CATS);
+      localStorage.removeItem(CLE_PROFIL);
+    } catch (e) {}
+  }
+
+  function appliquerCategoriesDistantes(lignes) {
+    var distantes = (lignes || []).map(function (c) {
+      return { id: c.id, nom: c.nom, couleur: c.couleur, icone: c.icone || c.id };
+    });
+    var idsDistantes = distantes.map(function (c) { return c.id; });
+    var connues = lireIds('tables:ids-cats');
+    if (!distantes.length) return;
+    if (!connues.length) {
+      // Première synchro de cet appareil : la version du compte fait foi.
+      CATEGORIES = distantes;
+    } else {
+      var localesGardees = CATEGORIES.filter(function (c) {
+        return idsDistantes.indexOf(c.id) === -1 && connues.indexOf(c.id) === -1;
+      });
+      CATEGORIES = distantes.concat(localesGardees);
+    }
+    ecrireIds('tables:ids-cats', idsDistantes);
+    try { localStorage.setItem(CLE_CATS, JSON.stringify(CATEGORIES)); } catch (e) {}
+  }
+
+  function appliquerLieuxDistants(lignes) {
+    var distants = (lignes || []).map(ligneVersLieu);
+    var idsDistants = distants.map(function (l) { return l.identifiant; });
+    var connus = lireIds('tables:ids-lieux');
+    var locauxGardes = lieux.filter(function (l) {
+      if (idsDistants.indexOf(l.identifiant) !== -1) return false; // version du compte
+      return connus.indexOf(l.identifiant) === -1;                 // nouvelle adresse locale
+    });
+    lieux = distants.concat(locauxGardes);
+    ecrireIds('tables:ids-lieux', idsDistants);
+    try { localStorage.setItem(CLE, JSON.stringify(lieux)); } catch (e) {}
+  }
+
+  function appliquerProfilDistant(ligne) {
+    if (!ligne) return;
+    if (ligne.pseudo) monProfil.pseudo = ligne.pseudo;
+    if (ligne.photo_url) monProfil.photo = ligne.photo_url;
+    var extra = ligne.extra || {};
+    if (Object.keys(extra).length) {
+      monProfil.recommandations = Array.isArray(extra.recommandations) ? extra.recommandations : [];
+      monProfil.topPays = Array.isArray(extra.topPays) ? extra.topPays : [];
+      monProfil.plats = Array.isArray(extra.plats) ? extra.plats : [];
+    }
+    try { localStorage.setItem(CLE_PROFIL, JSON.stringify(monProfil)); } catch (e) {}
   }
 
   function synchroniserApresConnexion(utilisateur) {
+    if (utilisateurActuel === utilisateur.id && (synchroPrete || synchroEnCours)) return;
     utilisateurActuel = utilisateur.id;
+    synchroPrete = false;
+    synchroEnCours = true;
 
-    sb.from('profiles').select('*').eq('id', utilisateur.id).maybeSingle().then(function (res) {
-      if (res.error) { verifierSync(res); return; }
-      if (res.data) {
-        if (res.data.pseudo) monProfil.pseudo = res.data.pseudo;
-        if (res.data.photo_url) monProfil.photo = res.data.photo_url;
-        try { localStorage.setItem(CLE_PROFIL, JSON.stringify(monProfil)); } catch (e) {}
-        if (typeof dessinerProfil === 'function') dessinerProfil();
-      } else {
-        pousserProfilVersSupabase();
-      }
-    });
+    var proprio = null;
+    try { proprio = localStorage.getItem('tables:compte-local'); } catch (e) {}
+    if (proprio && proprio !== utilisateur.id) viderDonneesLocales();
+    try { localStorage.setItem('tables:compte-local', utilisateur.id); } catch (e) {}
 
-    sb.from('categories').select('*').eq('user_id', utilisateur.id).then(function (res) {
-      if (res.error) { verifierSync(res); return; }
-      if (res.data && res.data.length) {
-        CATEGORIES = res.data.map(function (c) {
-          return { id: c.id, nom: c.nom, couleur: c.couleur, icone: c.icone || c.id };
-        });
-        try { localStorage.setItem(CLE_CATS, JSON.stringify(CATEGORIES)); } catch (e) {}
-        if (typeof dessinerCats === 'function') dessinerCats();
-      } else if (CATEGORIES && CATEGORIES.length) {
-        pousserCatsVersSupabase();
-      }
-    });
+    Promise.all([
+      sb.from('profiles').select('*').eq('id', utilisateur.id).maybeSingle(),
+      sb.from('categories').select('*').eq('user_id', utilisateur.id),
+      sb.from('places').select('*').eq('user_id', utilisateur.id)
+    ]).then(function (r) {
+      synchroEnCours = false;
+      var erreur = r[0].error ? r[0] : (r[1].error ? r[1] : (r[2].error ? r[2] : null));
+      if (erreur) { verifierSync(erreur); return; } // pas de lecture : aucune écriture distante
+      appliquerCategoriesDistantes(r[1].data);
+      appliquerLieuxDistants(r[2].data);
+      appliquerProfilDistant(r[0].data);
+      synchroPrete = true;
 
-    sb.from('places').select('*').eq('user_id', utilisateur.id).then(function (res) {
-      if (res.error) { verifierSync(res); return; }
-      if (res.data && res.data.length) {
-        lieux = res.data.map(ligneVersLieu);
-        try { localStorage.setItem(CLE, JSON.stringify(lieux)); } catch (e) {}
-      } else if (lieux && lieux.length) {
-        pousserLieuxVersSupabase();
-      }
+      // Ce que cet appareil a en plus (premier envoi, imports, profil…) part maintenant.
+      pousserCatsVersSupabase();
+      pousserLieuxVersSupabase();
+      pousserProfilVersSupabase();
+
+      if (typeof dessinerCats === 'function') dessinerCats();
+      if (typeof dessinerProfil === 'function') dessinerProfil();
       if (typeof rafraichir === 'function') rafraichir();
       if (typeof cadrer === 'function') cadrer();
     });
@@ -2980,6 +3055,7 @@
     { id: 'boulangerie', nom: 'Boulangerie', couleur: '#B98CE8', icone: 'baguette' },
     { id: 'autre',       nom: 'Autre',       couleur: '#8A7F9B', icone: 'steak' }
   ];
+  var CATEGORIES_PAR_DEFAUT = JSON.parse(JSON.stringify(CATEGORIES));
 
   var lieux = [];
   var filtreTexte = '';
