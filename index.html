@@ -747,6 +747,19 @@
     color: var(--texte-doux);
     padding: 6px 2px 10px;
   }
+  .amis-item-demande { background: var(--accent-doux); }
+  .amis-action {
+    border: 0; border-radius: 50%; width: 26px; height: 26px; flex: none;
+    display: grid; place-items: center; cursor: pointer;
+    font-size: 15px; font-weight: 700; line-height: 1; margin-left: -6px;
+    background: var(--surface); color: var(--texte-doux);
+  }
+  .amis-action.oui { background: var(--accent); color: #FFFFFF; margin-left: 2px; }
+  .ami-retirer {
+    display: block; margin: 28px auto 8px; border: 0; background: transparent; cursor: pointer;
+    font-family: var(--label); font-weight: 600; font-size: 13px; color: var(--texte-doux);
+    text-decoration: underline;
+  }
   .amis-item-attente { background: transparent; border: 1.5px dashed var(--ligne-fort); }
   .amis-item-lien { cursor: pointer; }
   .amis-item-lien:hover { filter: brightness(.97); }
@@ -2078,7 +2091,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v147</span>
+        <span class="version" id="version">v148</span>
       </header>
 
       <div class="filtres">
@@ -2565,6 +2578,8 @@
 
       <div class="profil-sous-titre">Ses plats préférés</div>
       <div id="ami-plats"></div>
+
+      <button type="button" class="ami-retirer" id="ami-retirer">Retirer des amis</button>
     </div>
   </div>
 </section>
@@ -2772,6 +2787,7 @@
       utilisateurActuel = null;
       synchroPrete = false;
       synchroEnCours = false;
+      AMIS = []; AMIS_EN_ATTENTE = []; DEMANDES_RECUES = [];
       montrerEcranConnexion();
       afficherCauseDeconnexion();
     }
@@ -2999,6 +3015,7 @@
       if (typeof dessinerProfil === 'function') dessinerProfil();
       if (typeof rafraichir === 'function') rafraichir();
       if (typeof cadrer === 'function') cadrer();
+      if (typeof chargerAmis === 'function') chargerAmis();
     });
   }
 
@@ -4462,10 +4479,6 @@
   var pileNavigationAmi = [];
   var amiProfilCourant = null;
 
-  function trouverAmiParPseudo(pseudo) {
-    return AMIS_DEMO.filter(function (a) { return a.pseudo === pseudo; })[0];
-  }
-
   var coucheAmi = null;
   var carteAmiActive = null;
 
@@ -4485,6 +4498,10 @@
   function voirCarteAmi(pseudo) {
     var ami = trouverAmiParPseudo(pseudo);
     if (!ami) { annoncer('Profil introuvable pour le moment.'); return; }
+    chargerDetailsAmi(ami).then(function () { afficherCarteAmi(ami); }).catch(function () {});
+  }
+
+  function afficherCarteAmi(ami) {
     var liste = (ami.adressesListe || []).filter(function (l) {
       return typeof l.lat === 'number' && typeof l.lng === 'number';
     });
@@ -4503,10 +4520,10 @@
     if (carte.hasLayer(coucheEpingles)) carte.removeLayer(coucheEpingles);
     coucheAmi.clearLayers();
 
-    var indexCouleur = AMIS_DEMO.indexOf(ami);
+    var indexCouleur = AMIS.indexOf(ami);
     var couleurAmi = TEINTES[indexCouleur % TEINTES.length];
     var avatarBanniere = document.getElementById('ami-carte-banniere-avatar');
-    if (ami.photo) {
+    if (ami.photo && /^(data:image\/|https:\/\/)/.test(ami.photo)) {
       avatarBanniere.style.background = 'transparent';
       avatarBanniere.innerHTML = '<img src="' + echapper(ami.photo) + '" alt="">';
     } else {
@@ -4562,7 +4579,10 @@
   function ouvrirProfilAmi(pseudo, depuis) {
     var ami = trouverAmiParPseudo(pseudo);
     if (!ami) { annoncer('Profil introuvable pour le moment.'); return; }
+    chargerDetailsAmi(ami).then(function () { afficherProfilAmi(ami, depuis); }).catch(function () {});
+  }
 
+  function afficherProfilAmi(ami, depuis) {
     if (depuis) pileNavigationAmi.push(depuis);
     amiProfilCourant = ami;
 
@@ -4573,15 +4593,15 @@
     fermerImport();
     fermerMapstr();
 
-    var indexCouleur = AMIS_DEMO.indexOf(ami);
+    var indexCouleur = AMIS.indexOf(ami);
     var couleurAmi = TEINTES[indexCouleur % TEINTES.length];
 
     document.getElementById('ami-titre').textContent = ami.pseudo;
     document.getElementById('ami-pseudo-affiche').textContent = ami.pseudo;
     document.getElementById('ami-voir-carte-texte').textContent = 'Voir la carte de ' + ami.pseudo;
     var avatar = document.getElementById('ami-avatar-lettre');
-    avatar.textContent = ami.pseudo.charAt(0).toUpperCase();
-    avatar.style.background = couleurAmi;
+    avatar.textContent = initialeAmi(ami);
+    avatar.style.cssText = styleAvatarAmi(ami, couleurAmi);
 
     var aTester = ami.adresses - ami.testees;
     document.getElementById('ami-stats').innerHTML =
@@ -4589,25 +4609,9 @@
       '<div class="profil-stat"><span class="nombre">' + ami.testees + '</span><span class="libelle">testées</span></div>' +
       '<div class="profil-stat"><span class="nombre">' + aTester + '</span><span class="libelle">à tester</span></div>';
 
-    var listeAmisAmi = ami.amis || [];
-    document.getElementById('ami-amis-titre').textContent = 'Amis de ' + ami.pseudo + ' (' + listeAmisAmi.length + ')';
-    var zoneAmisAmi = document.getElementById('ami-amis-liste');
-    if (!listeAmisAmi.length) {
-      zoneAmisAmi.innerHTML = '<div class="amis-liste-vide">Rien pour le moment.</div>';
-    } else {
-      zoneAmisAmi.innerHTML = listeAmisAmi.map(function (pseudoAmi, i) {
-        var couleur = TEINTES[i % TEINTES.length];
-        var initiale = echapper(pseudoAmi.charAt(0).toUpperCase());
-        var cliquable = !!trouverAmiParPseudo(pseudoAmi);
-        return '<div class="amis-item' + (cliquable ? ' amis-item-lien' : '') + '"' + (cliquable ? ' data-ouvrir-ami="' + echapper(pseudoAmi) + '"' : '') + '>' +
-          '<span class="amis-avatar" style="background:' + couleur + '">' + initiale + '</span>' +
-          '<span class="amis-pseudo">' + echapper(pseudoAmi) + '</span>' +
-          '</div>';
-      }).join('');
-      zoneAmisAmi.querySelectorAll('[data-ouvrir-ami]').forEach(function (el) {
-        el.addEventListener('click', function () { ouvrirProfilAmi(el.getAttribute('data-ouvrir-ami'), { type: 'ami', pseudo: ami.pseudo }); });
-      });
-    }
+    /* La liste des amis d'un ami n'est pas visible par la sécurité du compte
+       (chacun ne voit que ses propres amitiés) : on masque cette section. */
+    document.getElementById('accordeon-amis-ami-bouton').parentNode.style.display = 'none';
 
     var zonePaysAmi = document.getElementById('ami-pays');
     var topPaysAmi = ami.topPays || [];
@@ -4753,27 +4757,15 @@
     ouvrirVolet();
   }
 
-  /* Notifications factices en attendant le vrai système de comptes (voir
-     fiche de reprise) : un ami "ajoute une adresse avec vous" et ça doit
-     proposer de l'enregistrer aussi, pré-remplie mais modifiable. */
-  var NOTIFICATIONS_DEMO = [
-    {
-      pseudo: 'Camille',
-      lu: false,
-      lieu: {
-        nom: 'Le Petit Cambodge',
-        adresse: '20 Rue Alibert, 75010 Paris',
-        categories: ['restaurant'],
-        commentaire: 'Le bo bun est excellent, on y retourne.',
-        note: 4
-      }
-    }
-  ];
+  /* Les notifications d'adresses partagées par un ami (« X a ajouté … avec
+     vous ») viendront avec une vraie table plus tard ; pour l'instant, les
+     seules notifications réelles sont les demandes d'amis reçues. */
+  var NOTIFICATIONS_DEMO = [];
 
   function mettreAJourBadgeNotifs() {
     var badge = document.getElementById('profil-notifs-badge');
     if (!badge) return;
-    var n = NOTIFICATIONS_DEMO.filter(function (x) { return !x.lu; }).length;
+    var n = NOTIFICATIONS_DEMO.filter(function (x) { return !x.lu; }).length + DEMANDES_RECUES.length;
     badge.textContent = n > 9 ? '9+' : String(n);
     badge.hidden = n === 0;
   }
@@ -4781,8 +4773,20 @@
   function afficherNotifications() {
     var corps = document.getElementById('mini-modale-corps');
     var h = '<div class="bulle-entete"><span class="bulle-nom">Notifications</span></div>';
+    if (DEMANDES_RECUES.length) {
+      h += '<div class="notif-liste">' + DEMANDES_RECUES.map(function (d, i) {
+        var couleur = TEINTES[i % TEINTES.length];
+        return '<div class="notif-ligne">' +
+          '<span class="notif-avatar" style="' + echapper(styleAvatarAmi(d, couleur)) + '">' + echapper(initialeAmi(d)) + '</span>' +
+          '<span class="notif-corps"><span class="notif-ligne-titre">' + echapper(nomAffiche(d)) + '</span>' +
+          '<span class="notif-ligne-texte">souhaite devenir ton ami</span></span>' +
+          '<button type="button" class="amis-action oui" data-notif-accepter="' + i + '" aria-label="Accepter">✓</button>' +
+          '<button type="button" class="amis-action non" data-notif-refuser="' + i + '" aria-label="Refuser">×</button>' +
+          '</div>';
+      }).join('') + '</div>';
+    }
     if (!NOTIFICATIONS_DEMO.length) {
-      h += '<div class="aide">Rien de nouveau pour l\'instant.</div>';
+      if (!DEMANDES_RECUES.length) h += '<div class="aide">Rien de nouveau pour l\'instant.</div>';
     } else {
       h += '<div class="notif-liste">' + NOTIFICATIONS_DEMO.map(function (n, i) {
         var couleur = TEINTES[i % TEINTES.length];
@@ -4799,6 +4803,18 @@
     }
     corps.innerHTML = h;
     ouvrirMiniModale();
+    corps.querySelectorAll('[data-notif-accepter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        fermerMiniModale();
+        repondreDemande(DEMANDES_RECUES[parseInt(btn.getAttribute('data-notif-accepter'), 10)], true);
+      });
+    });
+    corps.querySelectorAll('[data-notif-refuser]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        fermerMiniModale();
+        repondreDemande(DEMANDES_RECUES[parseInt(btn.getAttribute('data-notif-refuser'), 10)], false);
+      });
+    });
     corps.querySelectorAll('[data-notif]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var i = parseInt(btn.getAttribute('data-notif'), 10);
@@ -5170,121 +5186,182 @@
     pousserProfilVersSupabase();
   }
 
-  /* Données factices en attendant le vrai système de comptes/amis (voir fiche
-     de reprise). À remplacer par un vrai appel une fois le compte en ligne. */
-  var AMIS_DEMO = [
-    { pseudo: 'Léa', adresses: 47, testees: 33,
-      amis: ['Camille', 'Nora', 'Théo'],
-      communes: [
-        { nom: 'Le Bouchon Lyonnais', adresse: '19 Rue Gentil, 69002 Lyon' }
-      ],
-      topCategories: [{ id: 'restaurant', count: 28 }, { id: 'boulangerie', count: 9 }],
-      topPays: [{ code: 'FR', count: 22 }, { code: 'IT', count: 6 }, { code: 'JP', count: 3 }],
-      topPlats: ['Bao vapeur', 'Tartare'],
-      gastronomiePreferee: [{ code: 'IT' }],
-      topRegions: [{ nom: 'Auvergne-Rhône-Alpes', count: 24 }, { nom: 'Île-de-France', count: 9 }],
-      adressesListe: [
-        { nom: 'Chez Léon', adresse: '1 Rue Pléney, 69001 Lyon', categories: ['restaurant'], lat: 45.7676, lng: 4.8348, teste: true },
-        { nom: 'Bao Family', adresse: '12 Rue Sébastien Gryphe, 69003 Lyon', categories: ['restaurant'], lat: 45.7550, lng: 4.8520, teste: false },
-        { nom: 'Le Bouchon Lyonnais', adresse: '19 Rue Gentil, 69002 Lyon', categories: ['restaurant'], lat: 45.7530, lng: 4.8280, teste: true },
-        { nom: 'Boulangerie des Terreaux', adresse: '6 Place des Terreaux, 69001 Lyon', categories: ['boulangerie'], lat: 45.7680, lng: 4.8330, teste: false }
-      ],
-      recommandations: [
-        { nom: 'Chez Léon', adresse: '1 Rue Pléney, 69001 Lyon', categories: ['restaurant'] },
-        { nom: 'Bao Family', adresse: '12 Rue Sébastien Gryphe, 69003 Lyon', categories: ['restaurant'] }
-      ] },
-    { pseudo: 'Hugo', adresses: 22, testees: 19,
-      amis: ['Yanis', 'Malik'],
-      communes: [],
-      topCategories: [{ id: 'bar', count: 11 }, { id: 'restaurant', count: 8 }],
-      topPays: [{ code: 'FR', count: 15 }, { code: 'ES', count: 4 }],
-      topPlats: ['Burger', 'Tapas'],
-      gastronomiePreferee: [{ code: 'ES' }],
-      topRegions: [{ nom: 'Nouvelle-Aquitaine', count: 19 }],
-      adressesListe: [
-        { nom: 'La Cantine du Marché', adresse: '4 Rue Notre-Dame, 33000 Bordeaux', categories: ['restaurant'], lat: 44.8410, lng: -0.5750, teste: true },
-        { nom: 'Le Petit Bar', adresse: '22 Rue du Loup, 33000 Bordeaux', categories: ['bar'], lat: 44.8378, lng: -0.5792, teste: false }
-      ],
-      recommandations: [
-        { nom: 'La Cantine du Marché', adresse: '4 Rue Notre-Dame, 33000 Bordeaux', categories: ['restaurant'] }
-      ] },
-    { pseudo: 'Nora', adresses: 61, testees: 40,
-      amis: ['Léa', 'Camille', 'Sofia', 'Emma'],
-      communes: [
-        { nom: 'Le Petit Cambodge', adresse: '20 Rue Alibert, 75010 Paris' },
-        { nom: 'Onigiri Bar', adresse: '11 Rue de Charonne, 75011 Paris' }
-      ],
-      topCategories: [{ id: 'restaurant', count: 30 }, { id: 'fastfood', count: 14 }, { id: 'coffee', count: 6 }],
-      topPays: [{ code: 'FR', count: 24 }, { code: 'KH', count: 5 }, { code: 'JP', count: 5 }, { code: 'TH', count: 6 }],
-      topPlats: ['Bo bun', 'Onigiri'],
-      gastronomiePreferee: [{ code: 'KH' }, { code: 'JP' }],
-      topRegions: [{ nom: 'Île-de-France', count: 30 }, { nom: 'Provence-Alpes-Côte d\'Azur', count: 4 }],
-      adressesListe: [
-        { nom: 'Le Petit Cambodge', adresse: '20 Rue Alibert, 75010 Paris', categories: ['restaurant'], lat: 48.8712, lng: 2.3626, teste: true },
-        { nom: 'Onigiri Bar', adresse: '11 Rue de Charonne, 75011 Paris', categories: ['fastfood'], lat: 48.8580, lng: 2.3785, teste: false },
-        { nom: 'Café des Deux Moulins', adresse: '15 Rue Lepic, 75018 Paris', categories: ['coffee'], lat: 48.8846, lng: 2.3325, teste: true }
-      ],
-      recommandations: [
-        { nom: 'Le Petit Cambodge', adresse: '20 Rue Alibert, 75010 Paris', categories: ['restaurant'] },
-        { nom: 'Onigiri Bar', adresse: '11 Rue de Charonne, 75011 Paris', categories: ['fastfood'] }
-      ] },
-    { pseudo: 'Yanis', adresses: 15, testees: 15,
-      amis: ['Hugo'],
-      communes: [],
-      topCategories: [{ id: 'restaurant', count: 15 }],
-      topPays: [{ code: 'FR', count: 15 }],
-      topPlats: ['Bouillabaisse'],
-      gastronomiePreferee: [],
-      topRegions: [{ nom: 'Provence-Alpes-Côte d\'Azur', count: 15 }],
-      adressesListe: [
-        { nom: 'Chez Fonfon', adresse: '140 Rue du Vallon des Auffes, 13007 Marseille', categories: ['restaurant'], lat: 43.2820, lng: 5.3540, teste: false },
-        { nom: 'Le Bar de la Marine', adresse: '15 Quai de Rive Neuve, 13002 Marseille', categories: ['bar'], lat: 43.2965, lng: 5.3698, teste: true },
-        { nom: 'Boulangerie du Panier', adresse: '2 Rue du Panier, 13002 Marseille', categories: ['boulangerie'], lat: 43.2990, lng: 5.3660, teste: false }
-      ],
-      recommandations: [] },
-    { pseudo: 'Camille', adresses: 34, testees: 21,
-      amis: ['Léa', 'Nora', 'Adam'],
-      communes: [
-        { nom: 'Le Petit Cambodge', adresse: '20 Rue Alibert, 75010 Paris' }
-      ],
-      topCategories: [{ id: 'restaurant', count: 17 }, { id: 'bar', count: 5 }],
-      topPays: [{ code: 'FR', count: 17 }, { code: 'KH', count: 3 }, { code: 'LB', count: 2 }],
-      topPlats: ['Bo bun', 'Houmous'],
-      gastronomiePreferee: [{ code: 'LB' }],
-      topRegions: [{ nom: 'Île-de-France', count: 17 }],
-      adressesListe: [
-        { nom: 'Le Petit Cambodge', adresse: '20 Rue Alibert, 75010 Paris', categories: ['restaurant'], lat: 48.8712, lng: 2.3626, teste: true },
-        { nom: 'Bar à Vins Camille', adresse: '8 Rue Trousseau, 75011 Paris', categories: ['bar'], lat: 48.8580, lng: 2.3810, teste: false }
-      ],
-      recommandations: [
-        { nom: 'Le Petit Cambodge', adresse: '20 Rue Alibert, 75010 Paris', categories: ['restaurant'] }
-      ] }
-  ];
-  /* Invitations envoyées mais pas encore acceptées par l'autre (amitié
-     mutuelle : il faut que les deux personnes s'ajoutent). */
-  var AMIS_EN_ATTENTE_DEMO = [];
-  /* Faux "annuaire" pour la recherche factice — sera remplacé par une vraie
-     recherche de comptes une fois en ligne. */
-  var AMIS_CANDIDATS_DEMO = ['Sofia', 'Malik', 'Emma', 'Nathan', 'Chloé', 'Adam', 'Inès', 'Théo', 'Justine'];
+  /* ---------------------------------------------------------------
+     Vrais amis (v148) : amitié mutuelle. Une demande « pending » est créée
+     par celui qui ajoute ; elle devient « accepted » quand l'autre accepte.
+     Les amis voient tout (adresses, profil) sauf l'email.
+  --------------------------------------------------------------- */
+  var AMIS = [];             // amitiés acceptées (objets de profil, détails chargés à l'ouverture)
+  var AMIS_EN_ATTENTE = [];  // demandes que j'ai envoyées
+  var DEMANDES_RECUES = [];  // demandes qu'on m'a envoyées
+  var dernierChargementAmis = 0;
+
+  function nomAffiche(p) { return (p && p.pseudo) ? p.pseudo : 'Ami'; }
+
+  /* Style d'avatar : photo de profil si elle existe, sinon couleur + initiale. */
+  function styleAvatarAmi(ami, couleur) {
+    if (ami && ami.photo && /^(data:image\/|https:\/\/)/.test(ami.photo)) {
+      return 'background:url("' + ami.photo.replace(/"/g, '%22') + '") center/cover no-repeat';
+    }
+    return 'background:' + couleur;
+  }
+  function initialeAmi(ami) {
+    return (ami && ami.photo && /^(data:image\/|https:\/\/)/.test(ami.photo)) ? '' : nomAffiche(ami).charAt(0).toUpperCase();
+  }
+
+  function chargerAmis() {
+    if (!utilisateurActuel || !synchroPrete) return Promise.resolve();
+    var moi = utilisateurActuel;
+    dernierChargementAmis = Date.now();
+    return sb.from('friendships').select('*').then(function (r) {
+      if (moi !== utilisateurActuel) return;
+      if (r.error) { verifierSync(r); return; }
+      var lignes = r.data || [];
+      var ids = lignes.map(function (f) { return f.requester_id === moi ? f.addressee_id : f.requester_id; });
+      if (!ids.length) {
+        AMIS = []; AMIS_EN_ATTENTE = []; DEMANDES_RECUES = [];
+        rafraichirAmis();
+        return;
+      }
+      return sb.from('profiles').select('id,pseudo,photo_url,extra').in('id', ids).then(function (p) {
+        if (moi !== utilisateurActuel) return;
+        if (p.error) { verifierSync(p); return; }
+        var profils = {};
+        (p.data || []).forEach(function (x) { profils[x.id] = x; });
+        var amis = [], attente = [], recues = [];
+        lignes.forEach(function (f) {
+          var idAutre = f.requester_id === moi ? f.addressee_id : f.requester_id;
+          var pr = profils[idAutre] || {};
+          var ami = { id: idAutre, idAmitie: f.id, pseudo: pr.pseudo || '', photo: pr.photo_url || '', extra: pr.extra || {}, charge: false };
+          if (f.status === 'accepted') amis.push(ami);
+          else if (f.requester_id === moi) attente.push(ami);
+          else recues.push(ami);
+        });
+        var parPseudo = function (x, y) { return nomAffiche(x).localeCompare(nomAffiche(y), 'fr'); };
+        amis.sort(parPseudo);
+        AMIS = amis; AMIS_EN_ATTENTE = attente; DEMANDES_RECUES = recues;
+        rafraichirAmis();
+      });
+    });
+  }
+
+  function rafraichirAmis() {
+    dessinerAmis();
+    mettreAJourBadgeNotifs();
+    var champ = document.getElementById('champ-amis');
+    if (champ && typeof remplirVolet === 'function' && document.getElementById('volet') &&
+        document.getElementById('volet').classList.contains('ouvert') && typeof brouillon !== 'undefined' && brouillon) {
+      remplirVolet();
+    }
+  }
+
+  function repondreDemande(ami, accepter) {
+    var requete = accepter
+      ? sb.from('friendships').update({ status: 'accepted' }).eq('id', ami.idAmitie)
+      : sb.from('friendships').delete().eq('id', ami.idAmitie);
+    return requete.then(function (r) {
+      if (r.error) { verifierSync(r); return; }
+      annoncer(accepter ? nomAffiche(ami) + ' est maintenant ton ami.' : 'Demande refusée.');
+      return chargerAmis();
+    });
+  }
+
+  function annulerDemande(ami) {
+    return sb.from('friendships').delete().eq('id', ami.idAmitie).then(function (r) {
+      if (r.error) { verifierSync(r); return; }
+      annoncer('Demande annulée.');
+      return chargerAmis();
+    });
+  }
+
+  function envoyerDemande(profil) {
+    return sb.from('friendships').insert({ requester_id: utilisateurActuel, addressee_id: profil.id, status: 'pending' })
+      .then(function (r) {
+        if (r.error && r.error.code !== '23505') { verifierSync(r); return; }
+        annoncer('Demande envoyée à ' + nomAffiche(profil) + '.');
+        return chargerAmis();
+      });
+  }
+
+  function trouverAmiParPseudo(pseudo) {
+    return AMIS.filter(function (a) { return nomAffiche(a) === pseudo; })[0];
+  }
+
+  /* Charge (une fois) les adresses d'un ami et calcule ce que le profil affiche. */
+  function chargerDetailsAmi(ami) {
+    if (ami.charge) return Promise.resolve(ami);
+    return sb.from('places').select('*').eq('user_id', ami.id).then(function (r) {
+      if (r.error) { verifierSync(r); throw r.error; }
+      var lignes = (r.data || []).map(ligneVersLieu);
+      var extra = ami.extra || {};
+      var testees = lignes.filter(function (l) { return !!l.note; });
+
+      var compter = function (map) {
+        return Object.keys(map).map(function (k) { return { cle: k, count: map[k] }; })
+          .sort(function (x, y) { return y.count - x.count || x.cle.localeCompare(y.cle, 'fr'); }).slice(0, 5);
+      };
+      var cats = {}, pays = {}, regions = {};
+      lignes.forEach(function (l) {
+        (l.categories || []).forEach(function (id) { cats[id] = (cats[id] || 0) + 1; });
+        (l.pays || []).forEach(function (c) { pays[c] = (pays[c] || 0) + 1; });
+      });
+      testees.forEach(function (l) {
+        var dep = departement(codePostal(l.adresse));
+        var region = dep && regionDepartement(dep);
+        if (region) regions[region] = (regions[region] || 0) + 1;
+      });
+
+      var mesNoms = {};
+      lieux.forEach(function (l) { mesNoms[normaliser(l.nom)] = true; });
+
+      ami.adresses = lignes.length;
+      ami.testees = testees.length;
+      ami.topCategories = compter(cats).map(function (x) { return { id: x.cle, count: x.count }; });
+      ami.topPays = compter(pays).map(function (x) { return { code: x.cle, count: x.count }; });
+      ami.topRegions = compter(regions).map(function (x) { return { nom: x.cle, count: x.count }; });
+      ami.communes = lignes.filter(function (l) { return mesNoms[normaliser(l.nom)]; })
+        .map(function (l) { return { nom: l.nom, adresse: l.adresse }; });
+      ami.topPlats = Array.isArray(extra.plats) ? extra.plats : [];
+      ami.gastronomiePreferee = (Array.isArray(extra.topPays) ? extra.topPays : []).map(function (c) { return { code: c }; });
+      ami.adressesListe = lignes.filter(function (l) { return typeof l.lat === 'number' && typeof l.lng === 'number'; })
+        .map(function (l) {
+          var o = JSON.parse(JSON.stringify(l));
+          o.teste = !!l.note;
+          return o;
+        });
+      ami.recommandations = (Array.isArray(extra.recommandations) ? extra.recommandations : [])
+        .map(function (id) { return lignes.filter(function (l) { return l.identifiant === id; })[0]; })
+        .filter(Boolean);
+      ami.charge = true;
+      return ami;
+    });
+  }
 
   function dessinerAmis() {
     var zone = document.getElementById('amis-liste');
     var nombre = document.getElementById('amis-nombre');
     if (!zone || !nombre) return;
-    nombre.textContent = AMIS_DEMO.length;
+    nombre.textContent = AMIS.length;
 
-    var html = AMIS_DEMO.map(function (ami, i) {
+    var html = DEMANDES_RECUES.map(function (ami, i) {
       var couleur = TEINTES[i % TEINTES.length];
-      var initiale = echapper((ami.pseudo || '?').charAt(0).toUpperCase());
-      return '<div class="amis-item amis-item-lien" data-ouvrir-ami="' + echapper(ami.pseudo) + '">' +
-        '<span class="amis-avatar" style="background:' + couleur + '">' + initiale + '</span>' +
-        '<span class="amis-pseudo">' + echapper(ami.pseudo) + '</span>' +
+      return '<div class="amis-item amis-item-demande">' +
+        '<span class="amis-avatar" style="' + echapper(styleAvatarAmi(ami, couleur)) + '">' + echapper(initialeAmi(ami)) + '</span>' +
+        '<span class="amis-pseudo">' + echapper(nomAffiche(ami)) + '<small>Demande reçue</small></span>' +
+        '<button type="button" class="amis-action oui" data-accepter="' + i + '" aria-label="Accepter">✓</button>' +
+        '<button type="button" class="amis-action non" data-refuser="' + i + '" aria-label="Refuser">×</button>' +
         '</div>';
-    }).join('') + AMIS_EN_ATTENTE_DEMO.map(function (ami) {
-      var initiale = echapper((ami.pseudo || '?').charAt(0).toUpperCase());
+    }).join('') + AMIS.map(function (ami, i) {
+      var couleur = TEINTES[i % TEINTES.length];
+      return '<div class="amis-item amis-item-lien" data-ouvrir-ami="' + echapper(nomAffiche(ami)) + '">' +
+        '<span class="amis-avatar" style="' + echapper(styleAvatarAmi(ami, couleur)) + '">' + echapper(initialeAmi(ami)) + '</span>' +
+        '<span class="amis-pseudo">' + echapper(nomAffiche(ami)) + '</span>' +
+        '</div>';
+    }).join('') + AMIS_EN_ATTENTE.map(function (ami, i) {
       return '<div class="amis-item amis-item-attente">' +
-        '<span class="amis-avatar amis-avatar-attente">' + initiale + '</span>' +
-        '<span class="amis-pseudo">' + echapper(ami.pseudo) + '<small>En attente</small></span>' +
+        '<span class="amis-avatar amis-avatar-attente">' + echapper(nomAffiche(ami).charAt(0).toUpperCase()) + '</span>' +
+        '<span class="amis-pseudo">' + echapper(nomAffiche(ami)) + '<small>En attente</small></span>' +
+        '<button type="button" class="amis-action non" data-annuler="' + i + '" aria-label="Annuler la demande">×</button>' +
         '</div>';
     }).join('');
 
@@ -5296,41 +5373,71 @@
     zone.querySelectorAll('[data-ouvrir-ami]').forEach(function (el) {
       el.addEventListener('click', function () { ouvrirProfilAmi(el.getAttribute('data-ouvrir-ami'), { type: 'profil' }); });
     });
+    zone.querySelectorAll('[data-accepter]').forEach(function (el) {
+      el.addEventListener('click', function () { repondreDemande(DEMANDES_RECUES[parseInt(el.getAttribute('data-accepter'), 10)], true); });
+    });
+    zone.querySelectorAll('[data-refuser]').forEach(function (el) {
+      el.addEventListener('click', function () { repondreDemande(DEMANDES_RECUES[parseInt(el.getAttribute('data-refuser'), 10)], false); });
+    });
+    zone.querySelectorAll('[data-annuler]').forEach(function (el) {
+      el.addEventListener('click', function () { annulerDemande(AMIS_EN_ATTENTE[parseInt(el.getAttribute('data-annuler'), 10)]); });
+    });
   }
+
+  /* Recherche de pseudo dans les vrais comptes (avec un petit délai pour ne
+     pas interroger le serveur à chaque lettre). */
+  var minuteurRechercheAmi = null;
+  var numeroRechercheAmi = 0;
 
   function afficherPropositionsAmi(texte) {
     var zone = document.getElementById('propositions-ami');
-    var q = normaliser(texte);
-    if (q.length < 1) { zone.innerHTML = ''; return; }
-
-    var dejaLies = AMIS_DEMO.map(function (a) { return a.pseudo; })
-      .concat(AMIS_EN_ATTENTE_DEMO.map(function (a) { return a.pseudo; }));
-    var resultats = AMIS_CANDIDATS_DEMO
-      .filter(function (p) { return dejaLies.indexOf(p) === -1 && normaliser(p).indexOf(q) !== -1; })
-      .slice(0, 6);
-
-    zone.innerHTML = '';
-    if (!resultats.length) {
-      zone.innerHTML = '<div class="proposition"><span class="p-etat">Personne trouvé avec ce pseudo.</span></div>';
+    var q = String(texte || '').trim();
+    clearTimeout(minuteurRechercheAmi);
+    var numero = ++numeroRechercheAmi;
+    if (q.length < 2) { zone.innerHTML = ''; return; }
+    if (!utilisateurActuel || !synchroPrete) {
+      zone.innerHTML = '<div class="proposition"><span class="p-etat">Connexion en cours, réessaie dans un instant.</span></div>';
       return;
     }
+    zone.innerHTML = '<div class="proposition"><span class="p-etat">Recherche…</span></div>';
 
-    resultats.forEach(function (pseudo) {
-      var b = document.createElement('button');
-      b.className = 'proposition';
-      b.type = 'button';
-      b.innerHTML = '<div class="p-nom">' + echapper(pseudo) + '</div><div class="p-adr">Envoyer une demande d\'ami</div>';
-      b.addEventListener('click', function () {
-        AMIS_EN_ATTENTE_DEMO.push({ pseudo: pseudo });
-        document.getElementById('champ-recherche-ami').value = '';
-        zone.innerHTML = '';
-        document.getElementById('zone-recherche-ami').hidden = true;
-        document.getElementById('bouton-ajouter-ami').hidden = false;
-        dessinerAmis();
-        annoncer('Demande envoyée à ' + pseudo + '.');
-      });
-      zone.appendChild(b);
-    });
+    minuteurRechercheAmi = setTimeout(function () {
+      var motif = q.replace(/[%_\\,()]/g, ' ').trim();
+      sb.from('profiles').select('id,pseudo,photo_url').ilike('pseudo', '%' + motif + '%')
+        .neq('id', utilisateurActuel).limit(10).then(function (r) {
+          if (numero !== numeroRechercheAmi) return;
+          if (r.error) { zone.innerHTML = ''; verifierSync(r); return; }
+
+          var dejaAmis = {};
+          AMIS.concat(AMIS_EN_ATTENTE).forEach(function (a) { dejaAmis[a.id] = true; });
+          var recues = {};
+          DEMANDES_RECUES.forEach(function (a) { recues[a.id] = a; });
+          var resultats = (r.data || []).filter(function (x) { return x.pseudo && !dejaAmis[x.id]; }).slice(0, 6);
+
+          zone.innerHTML = '';
+          if (!resultats.length) {
+            zone.innerHTML = '<div class="proposition"><span class="p-etat">Personne trouvé avec ce pseudo.</span></div>';
+            return;
+          }
+          resultats.forEach(function (profil) {
+            var b = document.createElement('button');
+            b.className = 'proposition';
+            b.type = 'button';
+            var recue = recues[profil.id];
+            b.innerHTML = '<div class="p-nom">' + echapper(profil.pseudo) + '</div><div class="p-adr">' +
+              (recue ? 'T\'a envoyé une demande — accepter' : 'Envoyer une demande d\'ami') + '</div>';
+            b.addEventListener('click', function () {
+              document.getElementById('champ-recherche-ami').value = '';
+              zone.innerHTML = '';
+              document.getElementById('zone-recherche-ami').hidden = true;
+              document.getElementById('bouton-ajouter-ami').hidden = false;
+              if (recue) repondreDemande(recue, true);
+              else envoyerDemande(profil);
+            });
+            zone.appendChild(b);
+          });
+        });
+    }, 300);
   }
 
   /* Recadre la photo en carré et la compresse avant de l'enregistrer : une
@@ -6623,11 +6730,11 @@
 
     var zoneAmis = document.getElementById('champ-amis');
     zoneAmis.innerHTML = '';
-    if (!AMIS_DEMO.length) {
+    if (!AMIS.length) {
       zoneAmis.innerHTML = '<div class="aide">Tu n\'as pas encore d\'amis ajoutés.</div>';
     } else {
-      AMIS_DEMO.forEach(function (ami, i) {
-        var actif = (brouillon.amis || []).indexOf(ami.pseudo) !== -1;
+      AMIS.forEach(function (ami, i) {
+        var actif = (brouillon.amis || []).indexOf(nomAffiche(ami)) !== -1;
         var couleur = TEINTES[i % TEINTES.length];
         var b = document.createElement('button');
         b.type = 'button';
@@ -6637,15 +6744,15 @@
 
         var avatar = document.createElement('span');
         avatar.className = 'puce-icone amis-form-avatar';
-        avatar.style.background = actif ? 'rgba(255,255,255,.35)' : couleur;
-        avatar.textContent = (ami.pseudo || '?').charAt(0).toUpperCase();
+        avatar.style.cssText = actif ? 'background:rgba(255,255,255,.35)' : styleAvatarAmi(ami, couleur);
+        avatar.textContent = initialeAmi(ami);
         b.appendChild(avatar);
-        b.appendChild(document.createTextNode(ami.pseudo));
+        b.appendChild(document.createTextNode(nomAffiche(ami)));
 
         b.addEventListener('click', function () {
           if (!brouillon.amis) brouillon.amis = [];
-          var pos = brouillon.amis.indexOf(ami.pseudo);
-          if (pos === -1) brouillon.amis.push(ami.pseudo);
+          var pos = brouillon.amis.indexOf(nomAffiche(ami));
+          if (pos === -1) brouillon.amis.push(nomAffiche(ami));
           else brouillon.amis.splice(pos, 1);
           remplirVolet();
         });
@@ -7264,6 +7371,21 @@
     document.getElementById('bouton-ajouter-reco').hidden = true;
     document.getElementById('zone-recherche-reco').hidden = false;
     document.getElementById('champ-recherche-reco').focus();
+  });
+  document.getElementById('ami-retirer').addEventListener('click', function () {
+    var ami = amiProfilCourant;
+    if (!ami) return;
+    if (!window.confirm('Retirer ' + nomAffiche(ami) + ' de tes amis ?')) return;
+    sb.from('friendships').delete().eq('id', ami.idAmitie).then(function (r) {
+      if (r.error) { verifierSync(r); return; }
+      fermerProfilAmi();
+      annoncer(nomAffiche(ami) + ' a été retiré de tes amis.');
+      chargerAmis();
+    });
+  });
+  /* Retour sur l'appli : on regarde s'il y a de nouvelles demandes. */
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && Date.now() - dernierChargementAmis > 30000) chargerAmis();
   });
   document.getElementById('bouton-ajouter-ami').addEventListener('click', function () {
     document.getElementById('bouton-ajouter-ami').hidden = true;
