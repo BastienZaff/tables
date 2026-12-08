@@ -8,8 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dévoreur">
-<link rel="apple-touch-icon" href="icone-180.png">
-<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png?v=157">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=157">
+<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png?v=157">
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css">
@@ -747,6 +748,51 @@
     color: var(--texte-doux);
     padding: 6px 2px 10px;
   }
+  .photos-compteur { font-weight: 500; color: var(--texte-doux); margin-left: 4px; }
+  .photos-vignettes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .photos-vignettes:empty { display: none; }
+  .photo-vignette {
+    position: relative; width: 72px; height: 72px; border-radius: 12px; overflow: hidden;
+    background: var(--surface-2); flex: none;
+  }
+  .photo-vignette img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+  .photo-attente { display: grid; place-items: center; color: var(--texte-doux); font-weight: 700; }
+  .photo-retirer {
+    position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border: 0; border-radius: 50%;
+    background: rgba(20,8,36,.66); color: #FFFFFF; font-size: 15px; line-height: 1; cursor: pointer;
+    display: grid; place-items: center; padding: 0;
+  }
+  .photos-boutons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .photos-boutons .reco-ajouter { flex: 1 1 auto; }
+  .photos-boutons .reco-ajouter:disabled { opacity: .45; cursor: default; }
+  .photos-aide { font-size: 11.5px; color: #8E8799; }
+  .bulle-photos { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
+  .bulle-photo {
+    width: 52px; height: 52px; object-fit: cover; border-radius: 9px; cursor: pointer;
+    background: var(--surface-2); display: block;
+  }
+  .visionneuse {
+    position: fixed; inset: 0; z-index: 6600; background: rgba(12,5,22,.94);
+    display: grid; place-items: center; touch-action: pan-y;
+  }
+  .visionneuse[hidden] { display: none; }
+  .visionneuse img { max-width: 100vw; max-height: 86vh; object-fit: contain; display: block; user-select: none; }
+  .visionneuse button { border: 0; background: rgba(255,255,255,.16); color: #FFFFFF; cursor: pointer; }
+  .visionneuse-fermer {
+    position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px;
+    width: 40px; height: 40px; border-radius: 50%; font-size: 24px; line-height: 1;
+  }
+  .visionneuse-nav {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 44px; height: 44px; border-radius: 50%; font-size: 28px; line-height: 1;
+  }
+  .visionneuse-nav[hidden] { display: none; }
+  .visionneuse-nav.gauche { left: 10px; }
+  .visionneuse-nav.droite { right: 10px; }
+  .visionneuse-compteur {
+    position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 0; right: 0;
+    text-align: center; color: rgba(255,255,255,.8); font-size: 13px;
+  }
   .recadrage {
     position: fixed; inset: 0; z-index: 6500;
     display: grid; place-items: center;
@@ -1194,6 +1240,7 @@
     box-shadow: 0 6px 20px rgba(42,17,69,.34);
     transition: transform .13s, filter .15s;
   }
+  .flottant-carte { display: none; }
   .flottant:hover { filter: brightness(1.08); }
   .flottant:active { transform: scale(.93); }
 
@@ -1531,6 +1578,11 @@
     box-shadow: var(--ombre);
   }
   .propositions:empty { display: none; }
+  .proposition-fermer {
+    position: sticky; top: 0;
+    color: var(--texte-doux); font-weight: 600; font-size: 13px;
+    background: var(--surface-2);
+  }
 
   .proposition {
     display: block;
@@ -2014,6 +2066,17 @@
       z-index: 800;
     }
     .app[data-vue="carte"] .panneau { display: none; }
+    /* sur la carte, un plus plus petit à portée de pouce, au-dessus de la barre du bas */
+    .flottant-carte {
+      display: grid;
+      position: fixed;
+      right: 16px;
+      bottom: calc(84px + env(safe-area-inset-bottom));
+      width: 48px; height: 48px;
+      z-index: 650;
+      opacity: .94;
+    }
+    .app[data-vue="liste"] ~ .flottant-carte { display: none; }
     .app[data-vue="liste"] .leaflet-control-zoom { display: none; }
     .app[data-vue="liste"] .commandes-carte { display: none; }
 
@@ -2123,7 +2186,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v154</span>
+        <span class="version" id="version">v157</span>
       </header>
 
       <div class="filtres">
@@ -2204,7 +2267,11 @@
     <span class="languette-profil-texte">Mon profil</span>
   </button>
 
-  <nav class="onglets">
+  <button class="flottant flottant-carte" id="btn-ajouter-carte" aria-label="Ajouter une adresse" title="Ajouter une adresse">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+
+<nav class="onglets">
     <button class="onglet" id="onglet-liste" aria-pressed="false">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
       Mes adresses
@@ -2272,7 +2339,7 @@
     <div class="groupe">
       <span class="etiq">Catégories</span>
       <div class="puces" id="champ-categorie"></div>
-      <div class="aide">Touche-en plusieurs si le lieu en mérite plus d'une, par exemple Restaurant et Fast food.</div>
+      <div class="aide">Touche-en plusieurs si le lieu en mérite plus d'une, par exemple Restaurant et Fast food. Retouche une catégorie pour l'enlever.</div>
     </div>
 
     <hr class="separateur-groupe">
@@ -2305,13 +2372,25 @@
     </div>
 
     <div class="groupe">
+      <span class="etiq">Mes photos <span class="photos-compteur" id="photos-compteur">0/5</span></span>
+      <div class="photos-vignettes" id="photos-vignettes"></div>
+      <div class="photos-boutons">
+        <button type="button" class="reco-ajouter" id="photo-prendre">Prendre une photo</button>
+        <button type="button" class="reco-ajouter" id="photo-galerie">Choisir dans la galerie</button>
+      </div>
+      <div class="aide photos-aide">Tes photos sont visibles par tous tes amis.</div>
+      <input type="file" id="photo-fichier-camera" accept="image/*" capture="environment" hidden>
+      <input type="file" id="photo-fichier-galerie" accept="image/*" multiple hidden>
+    </div>
+
+    <div class="groupe">
       <span class="etiq">Mes amis</span>
       <div class="aide" style="margin:0 0 8px 0">Avec qui tu y étais.</div>
       <div class="puces" id="champ-amis"></div>
       <div id="amis-manuels-liste"></div>
       <button type="button" class="reco-ajouter" id="bouton-ajouter-ami-manuel">+ Ajouter un prénom</button>
       <div class="zone-auto" id="zone-ajout-ami-manuel" hidden>
-        <input class="saisie" id="champ-ami-manuel" type="text" placeholder="Prénom (sans compte)…" autocomplete="off" maxlength="40">
+        <input class="saisie" id="champ-ami-manuel" type="text" placeholder="Prénom (sans compte)…" autocomplete="off" maxlength="80" enterkeyhint="done">
       </div>
       <div class="aide">Choisis parmi tes amis, et ajoute autant de prénoms que tu veux pour les autres.</div>
     </div>
@@ -2616,6 +2695,14 @@
   </div>
 </section>
 
+<div class="visionneuse" id="visionneuse" role="dialog" aria-label="Photo" hidden>
+  <button type="button" class="visionneuse-fermer" id="visionneuse-fermer" aria-label="Fermer">×</button>
+  <button type="button" class="visionneuse-nav gauche" id="visionneuse-prec" aria-label="Photo précédente">‹</button>
+  <img id="visionneuse-image" alt="">
+  <button type="button" class="visionneuse-nav droite" id="visionneuse-suiv" aria-label="Photo suivante">›</button>
+  <div class="visionneuse-compteur" id="visionneuse-compteur"></div>
+</div>
+
 <div class="recadrage" id="recadrage" role="dialog" aria-label="Ajuster la photo" hidden>
   <div class="recadrage-carte">
     <div class="recadrage-titre">Ajuste ta photo</div>
@@ -2834,7 +2921,7 @@
       utilisateurActuel = null;
       synchroPrete = false;
       synchroEnCours = false;
-      AMIS = []; AMIS_EN_ATTENTE = []; DEMANDES_RECUES = [];
+      AMIS = []; AMIS_EN_ATTENTE = []; DEMANDES_RECUES = []; ACCEPTEES = [];
       montrerEcranConnexion();
       afficherCauseDeconnexion();
     }
@@ -2879,12 +2966,15 @@
       dates: r.dates || [],
       pays: r.pays || [],
       amis: r.amis || [],
-      amisManuels: r.amis_manuels || []
+      amisManuels: r.amis_manuels || [],
+      photos: r.photos || []
     };
   }
 
+  var colonnePhotosAbsente = false;   // passe à true si le script SQL des photos n'a pas encore été lancé
+
   function lieuVersLigne(l, idUtilisateur) {
-    return {
+    var o = {
       user_id: idUtilisateur,
       id: l.identifiant,
       nom: l.nom || '',
@@ -2900,6 +2990,8 @@
       amis: l.amis || [],
       amis_manuels: l.amisManuels || []
     };
+    if (!colonnePhotosAbsente) o.photos = l.photos || [];
+    return o;
   }
 
   /* Garde-fous de la synchro (ajoutés v147) :
@@ -2928,6 +3020,12 @@
     var envoi = lignes.length ? sb.from('places').upsert(lignes, { onConflict: 'user_id,id' }) : Promise.resolve({});
     var suppr = aSupprimer.length ? sb.from('places').delete().eq('user_id', idUtilisateur).in('id', aSupprimer) : Promise.resolve({});
     Promise.all([envoi, suppr]).then(function (r) {
+      if (r[0] && r[0].error && !colonnePhotosAbsente && /photos/i.test(r[0].error.message || '')) {
+        colonnePhotosAbsente = true;
+        annoncer('Les photos ne sont pas encore activées côté serveur (script SQL v156).');
+        pousserLieuxVersSupabase();
+        return;
+      }
       verifierSync(r[0]); verifierSync(r[1]);
       if (r[0].error) return;
       ecrireIds('tables:ids-lieux', r[1].error ? idsActuels.concat(aSupprimer) : idsActuels);
@@ -3676,9 +3774,25 @@
     return l;
   }
 
+  /* Les catégories d'un ami (il peut en avoir créé que je n'ai pas) : on cherche
+     d'abord dans les siennes, puis dans les miennes, puis « Autre ». */
+  function categorieAmi(ami, id) {
+    var siennes = (ami && ami.cats) || [];
+    for (var i = 0; i < siennes.length; i++) {
+      if (siennes[i].id === id) return siennes[i];
+    }
+    for (var j = 0; j < CATEGORIES.length; j++) {
+      if (CATEGORIES[j].id === id) return CATEGORIES[j];
+    }
+    return categorie('autre');
+  }
+
   function categorie(id) {
     for (var i = 0; i < CATEGORIES.length; i++) {
       if (CATEGORIES[i].id === id) return CATEGORIES[i];
+    }
+    for (var k = 0; k < CATEGORIES.length; k++) {
+      if (CATEGORIES[k].id === 'autre') return CATEGORIES[k];
     }
     return CATEGORIES[CATEGORIES.length - 1] || { id: 'autre', nom: 'Autre', couleur: '#8A7F9B' };
   }
@@ -4146,6 +4260,7 @@
 
   function demarrerCarte() {
     carte = L.map('map', { zoomControl: true, attributionControl: true }).setView(PARIS, 12);
+    carte.on('popupopen', function (e) { chargerPhotosDansPopup(e.popup && e.popup.getElement()); });
 
     poserFond();
 
@@ -4432,6 +4547,7 @@
       h += '<div class="bulle-date">' + l.dates.length + ' visites</div>';
     }
     if (l.commentaire) h += '<div class="bulle-mot">' + echapper(l.commentaire) + '</div>';
+    h += htmlPhotosBulle(l);
     if (l.pays && l.pays.length) {
       h += '<div class="bulle-date">' + l.pays.map(function (c) { return imgDrapeau(c, 16); }).join(' ') + '</div>';
     }
@@ -4477,7 +4593,7 @@
   function contenuBulleAmi(l, ami, indice) {
     var requete = encodeURIComponent(l.nom + ' ' + (l.adresse || ''));
     var lien = 'https://www.google.com/maps/search/?api=1&query=' + requete;
-    var c = categorie((l.categories || [])[0]);
+    var c = categorieAmi(ami, (l.categories || [])[0]);
 
     var h = '<div class="bulle-entete">' +
             '<svg class="bulle-puce" width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
@@ -4500,6 +4616,7 @@
          '<span class="bulle-separateur-v"></span>' +
          '<span class="bulle-cats">' + blocCats + '</span></div>';
     if (l.commentaire) h += '<div class="bulle-mot">' + echapper(l.commentaire) + '</div>';
+    h += htmlPhotosBulle(l);
     if (l.pays && l.pays.length) {
       h += '<div class="bulle-date">' + l.pays.map(function (cc) { return imgDrapeau(cc, 16); }).join(' ') + '</div>';
     }
@@ -4621,7 +4738,7 @@
 
     carteAmiActive._listeAffichee = liste;
     liste.forEach(function (l, i) {
-      var c = categorie((l.categories || [])[0]);
+      var c = categorieAmi(ami, (l.categories || [])[0]);
       var icone = L.divIcon({
         className: '',
         html: formeEpingle(couleurAmi, !!l.teste, c.icone || c.id),
@@ -4732,7 +4849,7 @@
     zoneCategories.innerHTML = !topCats.length
       ? '<div class="ami-vide">Rien pour le moment.</div>'
       : topCats.map(function (tc) {
-        var c = categorie(tc.id);
+        var c = categorieAmi(ami, tc.id);
         return '<div class="ami-categorie-ligne"><span class="pastille" style="background:' + (c ? c.couleur : '#8A7F9B') +
           '"></span><span class="nom">' + echapper(c ? c.nom : tc.id) + '</span><span class="nombre">' + tc.count + '</span></div>';
       }).join('');
@@ -4743,7 +4860,7 @@
     zoneReco.innerHTML = !recos.length
       ? '<div class="ami-vide">Rien pour le moment.</div>'
       : recos.map(function (l, i) {
-        var c = categorie((l.categories || [])[0]);
+        var c = categorieAmi(ami, (l.categories || [])[0]);
         return '<div class="ami-ligne"><span class="detail"><span class="nom">' + echapper(l.nom) +
           '</span><span class="meta">' + echapper(c ? c.nom : '') + (l.adresse ? ' · ' + echapper(l.adresse) : '') +
           '</span></span><button type="button" class="voir" data-voir-reco="' + i + '">Voir l\'adresse</button></div>';
@@ -4812,7 +4929,7 @@
      enregistré : juste de quoi identifier l'endroit, et un bouton « Ajouter »
      plutôt que « Modifier ». */
   function contenuBulleRecommandation(l) {
-    var c = categorie((l.categories || [])[0]);
+    var c = categorieAmi(amiProfilCourant, (l.categories || [])[0]);
     var h = '<div class="bulle-entete">' +
             '<svg class="bulle-puce" width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
             iconeCategorieSvg(c.couleur, c.icone || c.id, 0, 0, 20) +
@@ -4853,7 +4970,7 @@
   function mettreAJourBadgeNotifs() {
     var badge = document.getElementById('profil-notifs-badge');
     if (!badge) return;
-    var n = NOTIFICATIONS_DEMO.filter(function (x) { return !x.lu; }).length + DEMANDES_RECUES.length;
+    var n = NOTIFICATIONS_DEMO.filter(function (x) { return !x.lu; }).length + DEMANDES_RECUES.length + ACCEPTEES.length;
     badge.textContent = n > 9 ? '9+' : String(n);
     badge.hidden = n === 0;
   }
@@ -4873,8 +4990,19 @@
           '</div>';
       }).join('') + '</div>';
     }
+    var accepteesVues = ACCEPTEES.slice();
+    if (accepteesVues.length) {
+      h += '<div class="notif-liste">' + accepteesVues.map(function (a, i) {
+        var couleur = TEINTES[i % TEINTES.length];
+        return '<button type="button" class="notif-ligne" data-notif-ami="' + echapper(nomAffiche(a)) + '">' +
+          '<span class="notif-avatar" style="' + echapper(styleAvatarAmi(a, couleur)) + '"></span>' +
+          '<span class="notif-corps"><span class="notif-ligne-titre">' + echapper(nomAffiche(a)) + '</span>' +
+          '<span class="notif-ligne-texte">a accepté ta demande d\'ami</span></span>' +
+          '</button>';
+      }).join('') + '</div>';
+    }
     if (!NOTIFICATIONS_DEMO.length) {
-      if (!DEMANDES_RECUES.length) h += '<div class="aide">Rien de nouveau pour l\'instant.</div>';
+      if (!DEMANDES_RECUES.length && !accepteesVues.length) h += '<div class="aide">Rien de nouveau pour l\'instant.</div>';
     } else {
       h += '<div class="notif-liste">' + NOTIFICATIONS_DEMO.map(function (n, i) {
         var couleur = TEINTES[i % TEINTES.length];
@@ -4891,6 +5019,13 @@
     }
     corps.innerHTML = h;
     ouvrirMiniModale();
+    marquerAcceptationsVues();
+    corps.querySelectorAll('[data-notif-ami]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        fermerMiniModale();
+        ouvrirProfilAmi(btn.getAttribute('data-notif-ami'));
+      });
+    });
     corps.querySelectorAll('[data-notif-accepter]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         fermerMiniModale();
@@ -4927,6 +5062,7 @@
     brouillon.commentaire = n.lieu.commentaire || '';
     brouillon.note = n.lieu.note || 0;
     brouillon.amis = [n.pseudo];
+    reinitialiserSaisieAmiManuel();
     document.getElementById('volet-titre').textContent = 'Nouvelle adresse';
     document.getElementById('btn-supprimer').hidden = true;
     remplirVolet();
@@ -5283,6 +5419,25 @@
   var AMIS_EN_ATTENTE = [];  // demandes que j'ai envoyées
   var DEMANDES_RECUES = [];  // demandes qu'on m'a envoyées
   var dernierChargementAmis = 0;
+  var ACCEPTEES = [];   // amis qui ont accepté ma demande, pas encore vus dans les notifications
+
+  function lireAmisVus() {
+    try {
+      var v = JSON.parse(localStorage.getItem('tables:amis-vus:' + utilisateurActuel));
+      return Array.isArray(v) ? v : null;
+    } catch (e) { return null; }
+  }
+  function ecrireAmisVus(ids) {
+    try { localStorage.setItem('tables:amis-vus:' + utilisateurActuel, JSON.stringify(ids)); } catch (e) {}
+  }
+  function marquerAcceptationsVues() {
+    if (!ACCEPTEES.length) return;
+    var vus = lireAmisVus() || [];
+    ACCEPTEES.forEach(function (a) { if (vus.indexOf(a.idAmitie) === -1) vus.push(a.idAmitie); });
+    ecrireAmisVus(vus);
+    ACCEPTEES = [];
+    mettreAJourBadgeNotifs();
+  }
 
   /* Sans pseudo en ligne : un nom de code « Dévoreur1234 » tiré de l'identifiant,
      toujours le même pour une même personne. */
@@ -5314,7 +5469,7 @@
       var lignes = r.data || [];
       var ids = lignes.map(function (f) { return f.requester_id === moi ? f.addressee_id : f.requester_id; });
       if (!ids.length) {
-        AMIS = []; AMIS_EN_ATTENTE = []; DEMANDES_RECUES = [];
+        AMIS = []; AMIS_EN_ATTENTE = []; DEMANDES_RECUES = []; ACCEPTEES = [];
         rafraichirAmis();
         return;
       }
@@ -5335,6 +5490,17 @@
         var parPseudo = function (x, y) { return nomAffiche(x).localeCompare(nomAffiche(y), 'fr'); };
         amis.sort(parPseudo);
         AMIS = amis; AMIS_EN_ATTENTE = attente; DEMANDES_RECUES = recues;
+
+        /* Demandes que j'ai envoyées et qui ont été acceptées : à la toute première
+           lecture on les considère comme déjà vues (pas de notification d'un seul coup
+           pour de vieilles amitiés) ; ensuite, chaque nouvelle acceptation notifie. */
+        var mesAcceptees = lignes.filter(function (f) { return f.status === 'accepted' && f.requester_id === moi; })
+          .map(function (f) { return f.id; });
+        var vus = lireAmisVus();
+        if (!vus) { vus = mesAcceptees.slice(); ecrireAmisVus(vus); }
+        ACCEPTEES = amis.filter(function (a) {
+          return mesAcceptees.indexOf(a.idAmitie) !== -1 && vus.indexOf(a.idAmitie) === -1;
+        });
         rafraichirAmis();
       });
     });
@@ -5385,8 +5551,16 @@
   /* Charge (une fois) les adresses d'un ami et calcule ce que le profil affiche. */
   function chargerDetailsAmi(ami) {
     if (ami.charge) return Promise.resolve(ami);
-    return sb.from('places').select('*').eq('user_id', ami.id).then(function (r) {
+    return Promise.all([
+      sb.from('places').select('*').eq('user_id', ami.id),
+      sb.from('categories').select('*').eq('user_id', ami.id)
+    ]).then(function (rr) {
+      var r = rr[0];
       if (r.error) { verifierSync(r); throw r.error; }
+      /* Ses catégories : si elles ne se chargent pas, on se rabat sur les miennes. */
+      ami.cats = (rr[1] && !rr[1].error ? rr[1].data || [] : []).map(function (c) {
+        return { id: c.id, nom: c.nom, couleur: c.couleur, icone: c.icone || c.id };
+      });
       var lignes = (r.data || []).map(ligneVersLieu);
       var extra = ami.extra || {};
       var testees = lignes.filter(function (l) { return !!l.note; });
@@ -6393,6 +6567,13 @@
       .then(function (resultats) {
         zone.innerHTML = '';
 
+        var fermer = document.createElement('button');
+        fermer.className = 'proposition proposition-fermer';
+        fermer.type = 'button';
+        fermer.textContent = '× Fermer les suggestions';
+        fermer.addEventListener('click', function () { zone.innerHTML = ''; });
+        zone.appendChild(fermer);
+
         var manuel = document.createElement('button');
         manuel.className = 'proposition proposition-manuelle';
         manuel.type = 'button';
@@ -6757,6 +6938,205 @@
     return p ? p.nom : code;
   }
 
+  /* ---------------------------------------------------------------
+     Photos d'adresses (v156)
+     Stockées dans le bucket privé « photos » de Supabase, chemin
+     {id du compte}/{id de l'adresse}/{id}.jpg (+ une miniature _t.jpg).
+     Seuls le propriétaire et ses amis acceptés peuvent les lire.
+     Dans le lieu, on ne garde que les chemins (lieu.photos).
+  --------------------------------------------------------------- */
+  var NB_MAX_PHOTOS = 5;
+  var cacheUrlsPhotos = {};
+  var apercusLocaux = {};
+  var envoisPhotosEnCours = 0;
+
+  function cheminMiniature(c) { return String(c).replace(/\.jpg$/, '_t.jpg'); }
+
+  /* Adresses signées (valables 1 h) pour afficher des photos privées. */
+  function urlsPhotos(chemins, miniature) {
+    var maintenant = Date.now(), res = {}, manquants = [], correspondance = {};
+    (chemins || []).forEach(function (c) {
+      var vrai = miniature ? cheminMiniature(c) : c;
+      correspondance[vrai] = c;
+      var e = cacheUrlsPhotos[vrai];
+      if (e && e.expire > maintenant) res[c] = e.url; else manquants.push(vrai);
+    });
+    if (!manquants.length) return Promise.resolve(res);
+    return sb.storage.from('photos').createSignedUrls(manquants, 3600).then(function (r) {
+      if (r && r.data) r.data.forEach(function (x) {
+        if (x && x.signedUrl && x.path) {
+          cacheUrlsPhotos[x.path] = { url: x.signedUrl, expire: maintenant + 3300000 };
+          if (correspondance[x.path]) res[correspondance[x.path]] = x.signedUrl;
+        }
+      });
+      return res;
+    }, function () { return res; });
+  }
+
+  /* Réduit une photo (la plus grande dimension à « cote » px) en JPEG. */
+  function compresserImage(fichier, cote, qualite) {
+    return new Promise(function (ok, ko) {
+      var url = URL.createObjectURL(fichier);
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        var k = Math.min(1, cote / Math.max(w, h));
+        var toile = document.createElement('canvas');
+        toile.width = Math.max(1, Math.round(w * k));
+        toile.height = Math.max(1, Math.round(h * k));
+        toile.getContext('2d').drawImage(img, 0, 0, toile.width, toile.height);
+        URL.revokeObjectURL(url);
+        toile.toBlob(function (b) { if (b) ok(b); else ko(new Error('compression')); }, 'image/jpeg', qualite);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ko(new Error('lecture')); };
+      img.src = url;
+    });
+  }
+
+  function supprimerPhotosStockage(chemins) {
+    var liste = [];
+    (chemins || []).forEach(function (c) { liste.push(c); liste.push(cheminMiniature(c)); });
+    if (!liste.length || !utilisateurActuel) return;
+    sb.storage.from('photos').remove(liste).then(function (r) {
+      if (r && r.error) console.error('Suppression de photos :', r.error);
+    });
+  }
+
+  /* Compresse puis envoie une photo (+ sa miniature). Renvoie le chemin, ou null. */
+  function televerserPhoto(fichier, lieuBrouillon) {
+    var base = utilisateurActuel + '/' + lieuBrouillon.identifiant + '/' + id();
+    return Promise.all([compresserImage(fichier, 1200, 0.8), compresserImage(fichier, 320, 0.7)]).then(function (b) {
+      var stock = sb.storage.from('photos');
+      return Promise.all([
+        stock.upload(base + '.jpg', b[0], { contentType: 'image/jpeg', upsert: false }),
+        stock.upload(base + '_t.jpg', b[1], { contentType: 'image/jpeg', upsert: false })
+      ]).then(function (r) {
+        if (r[0].error || r[1].error) { console.error('Envoi de photo :', r[0].error || r[1].error); return null; }
+        apercusLocaux[base + '.jpg'] = URL.createObjectURL(b[1]);
+        return base + '.jpg';
+      });
+    }).catch(function (e) { console.error('Photo :', e); return null; });
+  }
+
+  function ajouterPhotos(liste) {
+    if (!brouillon || !liste || !liste.length) return;
+    if (!utilisateurActuel || !synchroPrete) { annoncer('Connecte-toi pour ajouter des photos.'); return; }
+    if (!brouillon.photos) brouillon.photos = [];
+    var place = NB_MAX_PHOTOS - brouillon.photos.length - envoisPhotosEnCours;
+    if (place <= 0) { annoncer('5 photos maximum par adresse.'); return; }
+    var fichiers = Array.prototype.slice.call(liste).slice(0, place);
+    if (liste.length > fichiers.length) annoncer('5 photos maximum par adresse.');
+    var courant = brouillon;
+    if (!courant._nouvelles) courant._nouvelles = [];
+    envoisPhotosEnCours += fichiers.length;
+    dessinerPhotosVolet();
+    fichiers.forEach(function (f) {
+      televerserPhoto(f, courant).then(function (chemin) {
+        envoisPhotosEnCours = Math.max(0, envoisPhotosEnCours - 1);
+        if (!chemin) { annoncer('Une photo n\'a pas pu être envoyée.'); }
+        else if (brouillon === courant) { courant.photos.push(chemin); courant._nouvelles.push(chemin); }
+        else supprimerPhotosStockage([chemin]);   // le formulaire a été refermé entre-temps
+        dessinerPhotosVolet();
+      });
+    });
+  }
+
+  function retirerPhoto(index) {
+    if (!brouillon || !brouillon.photos) return;
+    var chemin = brouillon.photos[index];
+    if (!chemin) return;
+    brouillon.photos.splice(index, 1);
+    var pos = (brouillon._nouvelles || []).indexOf(chemin);
+    if (pos !== -1) {
+      brouillon._nouvelles.splice(pos, 1);
+      supprimerPhotosStockage([chemin]);       // jamais enregistrée : on l'efface tout de suite
+    } else {
+      if (!brouillon._retirees) brouillon._retirees = [];
+      brouillon._retirees.push(chemin);        // effacée du stockage à l'enregistrement
+    }
+    dessinerPhotosVolet();
+  }
+
+  function dessinerPhotosVolet() {
+    var zone = document.getElementById('photos-vignettes');
+    if (!zone || !brouillon) return;
+    var chemins = brouillon.photos || [];
+    document.getElementById('photos-compteur').textContent = chemins.length + '/' + NB_MAX_PHOTOS;
+    zone.innerHTML = chemins.map(function (c, i) {
+      return '<div class="photo-vignette" data-chemin="' + echapper(c) + '">' +
+        '<img alt="" data-voir="' + i + '"' + (apercusLocaux[c] ? ' src="' + apercusLocaux[c] + '"' : '') + '>' +
+        '<button type="button" class="photo-retirer" data-retirer="' + i + '" aria-label="Retirer la photo">×</button></div>';
+    }).join('') + (envoisPhotosEnCours > 0 ? '<div class="photo-vignette photo-attente"><span>…</span></div>' : '');
+    var sansApercu = chemins.filter(function (c) { return !apercusLocaux[c]; });
+    if (sansApercu.length) {
+      urlsPhotos(sansApercu, true).then(function (m) {
+        zone.querySelectorAll('.photo-vignette[data-chemin]').forEach(function (el) {
+          var c = el.getAttribute('data-chemin'), img = el.querySelector('img');
+          if (img && !img.getAttribute('src') && m[c]) img.src = m[c];
+        });
+      });
+    }
+    zone.querySelectorAll('[data-retirer]').forEach(function (b) {
+      b.addEventListener('click', function () { retirerPhoto(parseInt(b.getAttribute('data-retirer'), 10)); });
+    });
+    zone.querySelectorAll('[data-voir]').forEach(function (im) {
+      im.addEventListener('click', function () { ouvrirVisionneuse(chemins.slice(), parseInt(im.getAttribute('data-voir'), 10)); });
+    });
+    var plein = chemins.length + envoisPhotosEnCours >= NB_MAX_PHOTOS;
+    document.getElementById('photo-prendre').disabled = plein;
+    document.getElementById('photo-galerie').disabled = plein;
+  }
+
+  /* Vignettes dans la bulle d'une adresse (la mienne ou celle d'un ami). */
+  function htmlPhotosBulle(l) {
+    if (!l || !l.photos || !l.photos.length) return '';
+    return '<div class="bulle-photos" data-chemins="' + echapper(l.photos.join('|')) + '"></div>';
+  }
+
+  function chargerPhotosDansPopup(racine) {
+    if (!racine) return;
+    racine.querySelectorAll('.bulle-photos:not([data-pret])').forEach(function (zone) {
+      zone.setAttribute('data-pret', '1');
+      var chemins = (zone.getAttribute('data-chemins') || '').split('|').filter(Boolean);
+      zone.innerHTML = chemins.map(function (c, i) {
+        return '<img class="bulle-photo" alt="" data-i="' + i + '">';
+      }).join('');
+      urlsPhotos(chemins, true).then(function (m) {
+        zone.querySelectorAll('img').forEach(function (im) {
+          var c = chemins[parseInt(im.getAttribute('data-i'), 10)];
+          if (m[c]) im.src = m[c];
+          im.addEventListener('click', function () { ouvrirVisionneuse(chemins, parseInt(im.getAttribute('data-i'), 10)); });
+        });
+      });
+    });
+  }
+
+  /* Visionneuse plein écran : flèches, glissement du doigt, Échap. */
+  var visionneuse = { chemins: [], index: 0, urls: {} };
+  function afficherVisionneuse() {
+    var v = visionneuse;
+    var c = v.chemins[v.index];
+    var img = document.getElementById('visionneuse-image');
+    img.src = v.urls[c] || '';
+    document.getElementById('visionneuse-compteur').textContent = (v.index + 1) + ' / ' + v.chemins.length;
+    document.getElementById('visionneuse-prec').hidden = v.chemins.length < 2;
+    document.getElementById('visionneuse-suiv').hidden = v.chemins.length < 2;
+  }
+  function ouvrirVisionneuse(chemins, index) {
+    var v = visionneuse;
+    v.chemins = chemins; v.index = index || 0; v.urls = {};
+    document.getElementById('visionneuse').hidden = false;
+    urlsPhotos(chemins, false).then(function (m) { v.urls = m; afficherVisionneuse(); });
+    afficherVisionneuse();
+  }
+  function fermerVisionneuse() { document.getElementById('visionneuse').hidden = true; document.getElementById('visionneuse-image').removeAttribute('src'); }
+  function pageVisionneuse(delta) {
+    var v = visionneuse, n = v.chemins.length;
+    if (n < 2) return;
+    v.index = (v.index + delta + n) % n;
+    afficherVisionneuse();
+  }
+
   function nouveauBrouillon() {
     return {
       identifiant: id(),
@@ -6764,7 +7144,7 @@
       lat: null, lng: null,
       categories: [],
       note: 0, commentaire: '', tags: [], dates: [], pays: [],
-      amis: [], amisManuels: []
+      amis: [], amisManuels: [], photos: []
     };
   }
 
@@ -6805,6 +7185,8 @@
     document.getElementById('propositions-ville').innerHTML = '';
     document.getElementById('propositions-pays').innerHTML = '';
     arreterPointage();
+    /* Fermé sans enregistrer : les photos envoyées pendant cette saisie sont effacées. */
+    if (brouillon && brouillon._nouvelles && brouillon._nouvelles.length) supprimerPhotosStockage(brouillon._nouvelles);
     enEdition = null;
     brouillon = null;
   }
@@ -6812,6 +7194,7 @@
   function ajouter() {
     enEdition = null;
     brouillon = nouveauBrouillon();
+    reinitialiserSaisieAmiManuel();
     document.getElementById('volet-titre').textContent = 'Nouvelle adresse';
     document.getElementById('btn-supprimer').hidden = true;
     remplirVolet();
@@ -6824,6 +7207,7 @@
     if (!l) return;
     enEdition = identifiant;
     brouillon = JSON.parse(JSON.stringify(l));
+    reinitialiserSaisieAmiManuel();
     document.getElementById('volet-titre').textContent = 'Modifier';
     document.getElementById('btn-supprimer').hidden = false;
     remplirVolet();
@@ -6838,6 +7222,7 @@
     document.getElementById('champ-ville').value = d.ville;
     document.getElementById('champ-commentaire').value = brouillon.commentaire || '';
     document.getElementById('champ-tags').value = (brouillon.tags || []).join(', ');
+    dessinerPhotosVolet();
 
     var zoneCats = document.getElementById('champ-categorie');
     zoneCats.innerHTML = '';
@@ -6859,8 +7244,7 @@
         if (!brouillon.categories) brouillon.categories = [];
         var pos = brouillon.categories.indexOf(c.id);
         if (pos === -1) brouillon.categories.push(c.id);
-        else if (brouillon.categories.length > 1) brouillon.categories.splice(pos, 1);
-        else { annoncer('Il faut garder au moins une catégorie.'); return; }
+        else brouillon.categories.splice(pos, 1);   // on peut tout décocher ; le contrôle se fait à l'enregistrement
         remplirVolet();
       });
       zoneCats.appendChild(b);
@@ -7020,17 +7404,35 @@
       .split(',').map(function (t) { return t.trim(); }).filter(Boolean);
   }
 
-  function validerAjoutAmiManuel() {
+  /* Ajoute au brouillon ce qui est tapé dans le champ « prénom » : un ou
+     plusieurs prénoms séparés par des virgules. Renvoie true s'il y en avait. */
+  function ajouterAmisManuelsDepuisChamp() {
     var champ = document.getElementById('champ-ami-manuel');
-    var val = champ.value.trim();
-    if (!val) return;
+    var morceaux = champ.value.split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+    if (!morceaux.length) return false;
     if (!brouillon.amisManuels) brouillon.amisManuels = [];
-    brouillon.amisManuels.push(val);
+    morceaux.forEach(function (nom) {
+      if (brouillon.amisManuels.indexOf(nom) === -1) brouillon.amisManuels.push(nom);
+    });
     champ.value = '';
+    return true;
+  }
+
+  function validerAjoutAmiManuel() {
+    if (!brouillon) return;
+    if (!ajouterAmisManuelsDepuisChamp()) return;
     remplirVolet();
     document.getElementById('zone-ajout-ami-manuel').hidden = false;
     document.getElementById('bouton-ajouter-ami-manuel').hidden = true;
     setTimeout(function () { document.getElementById('champ-ami-manuel').focus(); }, 0);
+  }
+
+  /* Au moment d'ouvrir une adresse (nouvelle ou à modifier), le champ « prénom »
+     repart à zéro : rien ne doit rester du restaurant précédent. */
+  function reinitialiserSaisieAmiManuel() {
+    document.getElementById('champ-ami-manuel').value = '';
+    document.getElementById('zone-ajout-ami-manuel').hidden = true;
+    document.getElementById('bouton-ajouter-ami-manuel').hidden = false;
   }
 
   function finaliserEnregistrement() {
@@ -7045,6 +7447,10 @@
     }
 
     var pos = [brouillon.lat, brouillon.lng];
+    /* Photos retirées pendant la saisie : on les efface vraiment du stockage maintenant. */
+    if (brouillon._retirees && brouillon._retirees.length) supprimerPhotosStockage(brouillon._retirees);
+    delete brouillon._retirees;
+    delete brouillon._nouvelles;
     enregistrer();
     fermerVolet();
     rafraichir();
@@ -7052,6 +7458,8 @@
   }
 
   function valider() {
+    if (envoisPhotosEnCours > 0) { annoncer('Les photos sont en cours d\'envoi, patiente un instant.'); return; }
+    ajouterAmisManuelsDepuisChamp();
     lireVolet();
 
     if (!brouillon.nom) { annoncer('Il manque le nom.'); document.getElementById('champ-nom').focus(); return; }
@@ -7085,6 +7493,10 @@
   function supprimer() {
     if (!enEdition) return;
     if (!confirm('Supprimer « ' + brouillon.nom + ' » ?')) return;
+    var photosDuLieu = ((lieux.filter(function (l) { return l.identifiant === enEdition; })[0] || {}).photos || []).slice();
+    supprimerPhotosStockage(photosDuLieu);
+    if (brouillon && brouillon._nouvelles) supprimerPhotosStockage(brouillon._nouvelles);
+    if (brouillon) brouillon._nouvelles = [];
     lieux = lieux.filter(function (l) { return l.identifiant !== enEdition; });
     enregistrer();
     fermerVolet();
@@ -7486,6 +7898,43 @@
   });
 
   document.getElementById('btn-ajouter').addEventListener('click', ajouter);
+  document.getElementById('btn-ajouter-carte').addEventListener('click', ajouter);
+  document.getElementById('photo-prendre').addEventListener('click', function () {
+    document.getElementById('photo-fichier-camera').click();
+  });
+  document.getElementById('photo-galerie').addEventListener('click', function () {
+    document.getElementById('photo-fichier-galerie').click();
+  });
+  ['photo-fichier-camera', 'photo-fichier-galerie'].forEach(function (idc) {
+    document.getElementById(idc).addEventListener('change', function (e) {
+      var fichiers = e.target.files;
+      if (fichiers && fichiers.length) ajouterPhotos(fichiers);
+      e.target.value = '';
+    });
+  });
+  document.getElementById('visionneuse-fermer').addEventListener('click', fermerVisionneuse);
+  document.getElementById('visionneuse-prec').addEventListener('click', function () { pageVisionneuse(-1); });
+  document.getElementById('visionneuse-suiv').addEventListener('click', function () { pageVisionneuse(1); });
+  document.getElementById('visionneuse').addEventListener('click', function (e) {
+    if (e.target === this) fermerVisionneuse();
+  });
+  (function () {
+    var x0 = null;
+    var v = document.getElementById('visionneuse');
+    v.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    v.addEventListener('touchend', function (e) {
+      if (x0 === null) return;
+      var dx = e.changedTouches[0].clientX - x0;
+      x0 = null;
+      if (Math.abs(dx) > 50) pageVisionneuse(dx < 0 ? 1 : -1);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (v.hidden) return;
+      if (e.key === 'Escape') fermerVisionneuse();
+      else if (e.key === 'ArrowLeft') pageVisionneuse(-1);
+      else if (e.key === 'ArrowRight') pageVisionneuse(1);
+    });
+  })();
   document.getElementById('date-ajouter').addEventListener('click', function () {
     if (!brouillon) return;
     if (!brouillon.dates) brouillon.dates = [];
@@ -7638,12 +8087,27 @@
     document.getElementById('zone-ajout-ami-manuel').hidden = false;
     document.getElementById('champ-ami-manuel').focus();
   });
+  /* Entrée (ou « OK / Suivant » du clavier du téléphone) valide le prénom. Sur
+     mobile la touche n'envoie pas toujours « Enter » : on regarde aussi le
+     code 13 et le saut de ligne. Quitter le champ avec du texte le valide aussi. */
   document.getElementById('champ-ami-manuel').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); validerAjoutAmiManuel(); }
+    if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); validerAjoutAmiManuel(); }
+  });
+  document.getElementById('champ-ami-manuel').addEventListener('beforeinput', function (e) {
+    if (e.inputType === 'insertLineBreak') { e.preventDefault(); validerAjoutAmiManuel(); }
+  });
+  document.getElementById('champ-ami-manuel').addEventListener('input', function (e) {
+    var v = e.target.value;
+    if (/[\n\r]/.test(v)) { e.target.value = v.replace(/[\n\r]/g, ''); validerAjoutAmiManuel(); }
   });
   document.getElementById('champ-ami-manuel').addEventListener('blur', function () {
     setTimeout(function () {
-      if (!document.getElementById('champ-ami-manuel').value.trim()) {
+      if (!brouillon) return;
+      if (document.getElementById('champ-ami-manuel').value.trim()) {
+        validerAjoutAmiManuel();
+        document.getElementById('zone-ajout-ami-manuel').hidden = true;
+        document.getElementById('bouton-ajouter-ami-manuel').hidden = false;
+      } else {
         document.getElementById('zone-ajout-ami-manuel').hidden = true;
         document.getElementById('bouton-ajouter-ami-manuel').hidden = false;
       }
@@ -7741,6 +8205,21 @@
     e.target.value = '';
   });
 
+  /* Les suggestions se referment en quittant le champ (ou en touchant un autre
+     champ), pour pouvoir taper l'adresse à la main. */
+  function fermerSuggestionsNom() { document.getElementById('propositions').innerHTML = ''; }
+  document.getElementById('champ-nom').addEventListener('blur', function () {
+    setTimeout(fermerSuggestionsNom, 260);
+  });
+  document.getElementById('champ-nom').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') fermerSuggestionsNom();
+  });
+  ['champ-rue', 'champ-cp', 'champ-ville', 'champ-commentaire', 'champ-tags'].forEach(function (idc) {
+    document.getElementById(idc).addEventListener('focus', function () {
+      clearTimeout(minuterieAuto);
+      fermerSuggestionsNom();
+    });
+  });
   document.getElementById('champ-nom').addEventListener('input', function (e) {
     var v = e.target.value;
     clearTimeout(minuterieAuto);

@@ -1,7 +1,7 @@
 /* Dévoreur Explorer — fonctionnement hors connexion.
    Change le numéro de version ci-dessous après chaque modification. */
 
-var VERSION = 'tables-v154';
+var VERSION = 'tables-v157';
 
 var COQUILLE = [
   './',
@@ -12,6 +12,8 @@ var COQUILLE = [
   './icone-192.png',
   './icone-512.png',
   './icone-180.png',
+  './favicon-32.png',
+  './icone-maskable-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
   'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css',
