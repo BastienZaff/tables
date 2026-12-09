@@ -588,6 +588,7 @@
     min-width: 0;
   }
   .ami-carte-banniere > button {
+    background: var(--accent-doux);
     flex: none;
     gap: 5px;
     padding: 9px 14px 9px 10px;
@@ -1969,13 +1970,20 @@
     pointer-events: none !important;
     -webkit-text-stroke: 3px #FFFFFF;
     paint-order: stroke fill;
-    text-shadow:
-      -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff,
-      0 -1.5px 0 #fff, 0 1.5px 0 #fff, -1.5px 0 0 #fff, 1.5px 0 0 #fff;
+  }
+  /* Le contour blanc est déjà fait par « paint-order » ; les 8 ombres, très
+     coûteuses avec des centaines d'étiquettes, ne servent que de secours. */
+  @supports not (paint-order: stroke fill) {
+    .etiquette-carte {
+      text-shadow:
+        -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff,
+        0 -1.5px 0 #fff, 0 1.5px 0 #fff, -1.5px 0 0 #fff, 1.5px 0 0 #fff;
+    }
   }
   .etiquette-carte::before { display: none !important; }
   #map:not(.zoom-proche) .etiquette-carte,
-  #map:not(.montrer-noms) .etiquette-carte { display: none !important; }
+  #map:not(.montrer-noms) .etiquette-carte,
+  #map.en-zoom .etiquette-carte { visibility: hidden !important; transition: none !important; }
   #map.zoom-proche.montrer-noms .etiquette-carte {
     opacity: 1 !important;
     pointer-events: auto !important;
@@ -2199,7 +2207,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v161</span>
+        <span class="version" id="version">v162</span>
       </header>
 
       <div class="filtres">
@@ -4296,6 +4304,7 @@
       annoncer('Point posé.');
     });
 
+    carte.on('zoomstart', function () { var m = document.getElementById('map'); if (m) m.classList.add('en-zoom'); });
     carte.on('zoomend', majZoomNoms);
     carte.on('moveend', planifierCollisionsNoms);
     majZoomNoms();
@@ -4353,9 +4362,7 @@
   var minuterieCollisions = null;
   function planifierCollisionsNoms() {
     clearTimeout(minuterieCollisions);
-    minuterieCollisions = setTimeout(function () {
-      requestAnimationFrame(recalculerCollisionsNoms);
-    }, 80);
+    minuterieCollisions = setTimeout(recalculerCollisionsNoms, 80);
   }
 
   /* Comme sur Mapstr : on ne montre le nom d'un lieu que si son étiquette ne
@@ -4366,6 +4373,14 @@
      les modifications, pour éviter de forcer le navigateur à tout recalculer
      à chaque étiquette. Passé le zoom SEUIL_ZOOM_TOUS, on montre tout. */
   function recalculerCollisionsNoms() {
+    try { calculerCollisionsNoms(); }
+    finally {
+      var m = document.getElementById('map');
+      if (m) m.classList.remove('en-zoom');
+    }
+  }
+
+  function calculerCollisionsNoms() {
     if (!carte) return;
     var conteneur = document.getElementById('map');
     if (!conteneur) return;
@@ -4504,6 +4519,7 @@
     marqueursNoms = [];
 
     var visibles = lieuxFiltres();
+    carte.options.markerZoomAnimation = visibles.length <= 60;
 
     visibles.forEach(function (l) {
       if (typeof l.lat !== 'number' || typeof l.lng !== 'number') return;
@@ -4771,6 +4787,7 @@
     var bornes = [];
 
     carteAmiActive._listeAffichee = liste;
+    carte.options.markerZoomAnimation = liste.length <= 60;
     liste.forEach(function (l, i) {
       var c = categorieAmi(ami, (l.categories || [])[0]);
       var icone = L.divIcon({
