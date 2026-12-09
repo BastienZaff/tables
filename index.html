@@ -567,19 +567,44 @@
     z-index: 950;
     display: flex;
     align-items: center;
-    gap: 12px;
-    background: var(--surface);
+    gap: 8px;
+    max-width: calc(100% - 24px);
+    font-family: var(--label);
+    font-weight: 700;
+  }
+  .ami-carte-banniere[hidden] { display: none; }
+  /* Deux ovales distincts : le bouton de retour à gauche, la carte de l'ami à droite */
+  .ami-carte-banniere > button,
+  .ami-carte-banniere-ami {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
     border-radius: 999px;
-    padding: 8px 8px 8px 16px;
+    background: var(--surface);
     box-shadow: 0 4px 14px rgba(42,17,69,.25);
     font-family: var(--label);
     font-weight: 700;
-    font-size: 13.5px;
+    min-width: 0;
+  }
+  .ami-carte-banniere > button {
+    flex: none;
+    gap: 5px;
+    padding: 9px 14px 9px 10px;
+    font-size: 13px;
+    color: var(--accent);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ami-carte-banniere > button:hover { filter: brightness(.97); }
+  .ami-carte-banniere-ami {
+    padding: 5px 16px 5px 5px;
+    font-size: 14px;
     color: var(--texte);
   }
-  .ami-carte-banniere[hidden] { display: none; }
+  .ami-carte-banniere-ami span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ami-carte-banniere-avatar {
-    width: 26px; height: 26px;
+    width: 32px; height: 32px;
     border-radius: 50%;
     flex: none;
     display: grid;
@@ -591,21 +616,6 @@
     overflow: hidden;
   }
   .ami-carte-banniere-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .ami-carte-banniere button {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--accent-doux);
-    color: var(--accent);
-    font-family: var(--label);
-    font-weight: 700;
-    font-size: 12.5px;
-    padding: 7px 12px;
-    cursor: pointer;
-  }
-  .ami-carte-banniere button:hover { filter: brightness(.97); }
   .ami-pseudo {
     display: block;
     width: 100%;
@@ -1921,6 +1931,7 @@
     transform: translateY(0);
   }
 
+  .commande-notifs { position: relative; }
   .commande {
     width: 40px; height: 40px;
     display: grid;
@@ -1963,6 +1974,8 @@
       0 -1.5px 0 #fff, 0 1.5px 0 #fff, -1.5px 0 0 #fff, 1.5px 0 0 #fff;
   }
   .etiquette-carte::before { display: none !important; }
+  #map:not(.zoom-proche) .etiquette-carte,
+  #map:not(.montrer-noms) .etiquette-carte { display: none !important; }
   #map.zoom-proche.montrer-noms .etiquette-carte {
     opacity: 1 !important;
     pointer-events: auto !important;
@@ -2186,7 +2199,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v157</span>
+        <span class="version" id="version">v161</span>
       </header>
 
       <div class="filtres">
@@ -2226,16 +2239,22 @@
   <div class="carte-zone">
     <div id="map"></div>
     <div class="ami-carte-banniere" id="ami-carte-banniere" hidden>
-      <span class="ami-carte-banniere-avatar" id="ami-carte-banniere-avatar"></span>
-      <span id="ami-carte-banniere-texte">Carte de</span>
       <button type="button" id="ami-carte-retour">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
         Mes adresses
       </button>
+      <div class="ami-carte-banniere-ami">
+        <span class="ami-carte-banniere-avatar" id="ami-carte-banniere-avatar"></span>
+        <span id="ami-carte-banniere-texte">Carte de</span>
+      </div>
     </div>
     <div class="commandes-carte">
       <button class="commande" id="btn-parametres-carte" title="Paramètres de la carte" aria-label="Afficher les réglages de la carte" aria-expanded="false">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+      </button>
+      <button class="commande commande-notifs" id="btn-notifs-carte" title="Notifications" aria-label="Notifications">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6.5H4c.5-1 2-2.5 2-6.5z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>
+        <span class="profil-notifs-badge" id="carte-notifs-badge" hidden>0</span>
       </button>
       <div class="commandes-repliables" id="commandes-repliables">
         <button class="commande" id="btn-theme" title="Clair ou sombre" aria-label="Basculer clair ou sombre"></button>
@@ -4278,11 +4297,7 @@
     });
 
     carte.on('zoomend', majZoomNoms);
-    var minuterieCollisions;
-    carte.on('moveend', function () {
-      clearTimeout(minuterieCollisions);
-      minuterieCollisions = setTimeout(recalculerCollisionsNoms, 60);
-    });
+    carte.on('moveend', planifierCollisionsNoms);
     majZoomNoms();
 
     carte.on('locationfound', function (e) {
@@ -4330,58 +4345,76 @@
     var el = document.getElementById('map');
     if (!el || !carte) return;
     el.classList.toggle('zoom-proche', carte.getZoom() >= SEUIL_ZOOM_NOMS);
-    recalculerCollisionsNoms();
+    planifierCollisionsNoms();
   }
 
-  /* Comme sur Mapstr : plutôt que d'afficher tous les noms (illisible dès que
-     les lieux sont proches les uns des autres), on ne montre le nom d'un lieu
-     que si son étiquette ne chevauche aucune autre déjà affichée. Les lieux
-     isolés gardent leur nom visible à tout niveau de zoom suffisant ; dans une
-     zone dense, seuls quelques-uns (ou aucun) s'affichent, et davantage
-     apparaissent au fur et à mesure qu'on zoome et que la place se libère.
-     Passé un certain niveau de zoom, la place est de toute façon suffisante :
-     on arrête d'en cacher et on montre tout le monde. */
+  /* Un seul recalcul, groupé, après la fin du mouvement (un zoom déclenche
+     à la fois « zoomend » et « moveend » : on ne le fait qu'une fois). */
+  var minuterieCollisions = null;
+  function planifierCollisionsNoms() {
+    clearTimeout(minuterieCollisions);
+    minuterieCollisions = setTimeout(function () {
+      requestAnimationFrame(recalculerCollisionsNoms);
+    }, 80);
+  }
+
+  /* Comme sur Mapstr : on ne montre le nom d'un lieu que si son étiquette ne
+     chevauche aucune autre déjà affichée. Pour rester fluide avec des
+     centaines d'adresses : (1) rien n'est calculé si les noms sont masqués
+     (dézoomé ou option coupée), (2) seules les étiquettes visibles à l'écran
+     sont mesurées, (3) toutes les mesures sont faites d'un coup, puis toutes
+     les modifications, pour éviter de forcer le navigateur à tout recalculer
+     à chaque étiquette. Passé le zoom SEUIL_ZOOM_TOUS, on montre tout. */
   function recalculerCollisionsNoms() {
     if (!carte) return;
     var conteneur = document.getElementById('map');
     if (!conteneur) return;
+    if (!conteneur.classList.contains('zoom-proche') || !conteneur.classList.contains('montrer-noms')) return;
 
     if (carte.getZoom() >= SEUIL_ZOOM_TOUS) {
       marqueursNoms.forEach(function (item) {
         var tt = item.marker.getTooltip();
         var el = tt && tt.getElement();
-        if (el) el.classList.remove('cache-collision');
+        if (el && el.classList.contains('cache-collision')) el.classList.remove('cache-collision');
       });
       return;
     }
 
+    var bornes = carte.getBounds().pad(0.15);
     var refRect = conteneur.getBoundingClientRect();
     var marge = 4;
-    var placees = [];
+    var dansEcran = [];
 
+    /* Étape 1 : lectures seulement */
     marqueursNoms.forEach(function (item) {
       var tt = item.marker.getTooltip();
       var el = tt && tt.getElement();
       if (!el) return;
-
+      if (!bornes.contains(item.marker.getLatLng())) return;
       var r = el.getBoundingClientRect();
-      var boite = {
+      dansEcran.push({
+        el: el,
         left: r.left - refRect.left - marge,
         right: r.right - refRect.left + marge,
         top: r.top - refRect.top - marge,
         bottom: r.bottom - refRect.top + marge
-      };
-
-      var chevauche = placees.some(function (b) {
-        return boite.left < b.right && boite.right > b.left && boite.top < b.bottom && boite.bottom > b.top;
       });
+    });
 
-      if (chevauche) {
-        el.classList.add('cache-collision');
-      } else {
-        el.classList.remove('cache-collision');
-        placees.push(boite);
-      }
+    /* Étape 2 : calcul */
+    var placees = [];
+    dansEcran.forEach(function (b) {
+      b.cache = placees.some(function (p) {
+        return b.left < p.right && b.right > p.left && b.top < p.bottom && b.bottom > p.top;
+      });
+      if (!b.cache) placees.push(b);
+    });
+
+    /* Étape 3 : écritures seulement */
+    dansEcran.forEach(function (b) {
+      var present = b.el.classList.contains('cache-collision');
+      if (b.cache && !present) b.el.classList.add('cache-collision');
+      else if (!b.cache && present) b.el.classList.remove('cache-collision');
     });
   }
 
@@ -4462,6 +4495,7 @@
     document.getElementById('btn-noms').setAttribute('aria-pressed', montrerNoms ? 'true' : 'false');
     var el = document.getElementById('map');
     if (el) el.classList.toggle('montrer-noms', montrerNoms);
+    if (carte) planifierCollisionsNoms();
   }
 
   function dessinerEpingles() {
@@ -4602,7 +4636,7 @@
             '<span class="bulle-nom">' + echapper(l.nom) + '</span></div>';
     if (l.adresse) h += '<div class="bulle-adr">' + echapper(formaterAdresseAffichage(l.adresse)) + '</div>';
 
-    var cats = (l.categories && l.categories.length ? l.categories : ['autre']).map(categorie);
+    var cats = (l.categories && l.categories.length ? l.categories : ['autre']).map(function (id) { return categorieAmi(ami, id); });
     var blocCats;
     if (cats.length === 1) {
       blocCats = iconeCategorieMini(cats[0]) + '<span class="bulle-cat-nom">' + echapper(cats[0].nom) + '</span>';
@@ -4757,7 +4791,7 @@
     else carte.setView(bornes[0], 15);
 
     var banniere = document.getElementById('ami-carte-banniere');
-    document.getElementById('ami-carte-banniere-texte').textContent = 'Carte de ' + ami.pseudo;
+    document.getElementById('ami-carte-banniere-texte').textContent = ami.pseudo;
     banniere.hidden = false;
   }
 
@@ -4973,6 +5007,8 @@
     var n = NOTIFICATIONS_DEMO.filter(function (x) { return !x.lu; }).length + DEMANDES_RECUES.length + ACCEPTEES.length;
     badge.textContent = n > 9 ? '9+' : String(n);
     badge.hidden = n === 0;
+    var badgeCarte = document.getElementById('carte-notifs-badge');
+    if (badgeCarte) { badgeCarte.textContent = badge.textContent; badgeCarte.hidden = n === 0; }
   }
 
   function afficherNotifications() {
@@ -8130,6 +8166,7 @@
   document.getElementById('languette-profil').addEventListener('click', ouvrirProfil);
   document.getElementById('onglet-profil-mobile').addEventListener('click', ouvrirProfil);
   document.getElementById('profil-notifs-bouton').addEventListener('click', afficherNotifications);
+  document.getElementById('btn-notifs-carte').addEventListener('click', afficherNotifications);
   document.getElementById('cat-ajouter').addEventListener('click', ajouterCat);
   document.getElementById('cat-nom').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') ajouterCat();
