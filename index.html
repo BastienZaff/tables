@@ -1490,6 +1490,20 @@
   }
   .mini-modale-fermer:hover { background: var(--pastille-forte); color: var(--texte); }
 
+  .choix-epingles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 10px; }
+  .choix-epingle {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 8px 2px 6px;
+    background: var(--surface);
+    border: 1.5px solid var(--ligne);
+    border-radius: 14px;
+    cursor: pointer;
+    font-family: var(--label); font-weight: 700; font-size: 11.5px;
+    color: var(--texte);
+  }
+  .choix-epingle svg { display: block; width: 40px; height: 49px; }
+  .choix-epingle.actif { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); }
+  .choix-epingles-aide { font-family: var(--body); font-size: 12px; color: var(--texte-doux, #6B5B7B); }
   .mini-modale-corps { padding-right: 6px; }
   .mini-modale-corps .bulle-bouton.ajouter { color: var(--accent) !important; }
   .mini-modale-corps .bulle-bouton.ajouter:hover { background: var(--accent-doux); }
@@ -1856,7 +1870,7 @@
   .bulle-date { font-size: 11.5px; color: var(--texte-doux); margin-top: 6px; }
 
   .bulle-ligne-note { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
-  .bulle-ligne-note .fourchettes .ravioli { width: 17px !important; height: 17px !important; }
+  .bulle-ligne-note .fourchettes .ravioli { width: auto !important; height: 17px !important; }
   .bulle-ligne-note .a-tester { font-size: 13px; padding: 4px 12px; }
   .bulle-separateur-v { width: 1px; height: 18px; background: var(--ligne); flex: none; }
   .bulle-cats { display: flex; align-items: center; gap: 6px; }
@@ -1927,7 +1941,7 @@
     transition: max-height .28s ease, opacity .2s ease, transform .22s ease;
   }
   .commandes-repliables.ouvert {
-    max-height: 220px;
+    max-height: 300px;
     opacity: 1;
     transform: translateY(0);
   }
@@ -2207,7 +2221,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v162</span>
+        <span class="version" id="version">v163</span>
       </header>
 
       <div class="filtres">
@@ -2267,6 +2281,9 @@
       <div class="commandes-repliables" id="commandes-repliables">
         <button class="commande" id="btn-theme" title="Clair ou sombre" aria-label="Basculer clair ou sombre"></button>
         <button class="commande" id="btn-fond" title="Style de carte" aria-label="Changer le style de carte"></button>
+        <button class="commande" id="btn-epingles" title="Style des épingles" aria-label="Choisir le style des épingles">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5c-.4 0-5.5-5.2-5.5-10.2a5.5 5.5 0 0 1 11 0c0 5-5.1 10.2-5.5 10.2z"/><circle cx="12" cy="11" r="2.2"/></svg>
+        </button>
         <button class="commande" id="btn-noms" title="Afficher les noms sur la carte" aria-label="Afficher ou masquer les noms sur la carte" aria-pressed="false">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>
         </button>
@@ -3945,17 +3962,76 @@
      une adresse à tester. L'icône (une de tes images) est recolorée avec un filtre
      SVG classique (feFlood + feComposite) plutôt qu'un masque CSS, bien plus fiable
      d'un navigateur à l'autre. */
-  function formeEpingle(couleur, testee, idCat) {
+  var STYLES_EPINGLE = [
+    { id: 'contour', nom: 'Contour' },
+    { id: 'halo',    nom: 'Halo' },
+    { id: 'anneaux', nom: 'Anneaux' },
+    { id: 'epure',   nom: 'Épuré' }
+  ];
+  var CLE_STYLE_EPINGLE = 'tables:style-epingles';
+  var styleEpingle = 'contour';
+
+  var FORME_EPINGLE = 'M17 1.5C8.4 1.5 1.5 8.4 1.5 17c0 5 2.5 8.6 6 11.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5c3.5-2.6 6-6.2 6-11.2c0-8.6-6.9-15.5-15.5-15.5z';
+  var QUEUE_EPINGLE = 'M7.5 28.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5';
+
+  /* Quatre formes au choix (réglage de la carte). Toutes gardent la couleur de
+     la catégorie, et la différence entre adresse testée (net, couleur pleine)
+     et à tester (pâle, pointillé) comme avant. */
+  function formeEpingle(couleur, testee, idCat, style) {
+    style = style || styleEpingle;
     var contour = testee ? couleur : melangerBlanc(couleur, 0.45);
     var couleurIcone = testee ? couleur : melangerBlanc(couleur, 0.35);
-    var pointilles = testee ? '' : ' stroke-dasharray="3,2.2"';
-    var epaisseur = testee ? 3.4 : 3;
+    var fond = melangerBlanc(couleur, testee ? 0.8 : 0.9);
+    var pointilles = testee ? '' : ' stroke-dasharray="2.6,2"';
+    var trait = ' stroke="' + contour + '" stroke-width="1.3"' + pointilles;
+    var cercle = '<circle cx="17" cy="16.5" r="11.6" fill="#FFFFFF"' + trait + '/>';
+    var corps;
+
+    if (style === 'halo') {
+      corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"/>' +
+              '<path d="' + QUEUE_EPINGLE + '" fill="none"' + trait + ' stroke-linecap="round"/>' + cercle;
+    } else if (style === 'anneaux') {
+      corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"/>' +
+              '<circle cx="17" cy="16.5" r="13.6" fill="none" stroke="#FFFFFF" stroke-width="1.1"/>' +
+              '<circle cx="17" cy="16.5" r="11.2" fill="#FFFFFF"/>';
+    } else if (style === 'epure') {
+      corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"/>' + cercle;
+    } else {
+      corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"' + trait + '/>' + cercle;
+    }
 
     return '<svg width="34" height="42" viewBox="0 0 34 42" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
-      '<path d="M17 1.5C8.4 1.5 1.5 8.4 1.5 17c0 5 2.5 8.6 6 11.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5c3.5-2.6 6-6.2 6-11.2c0-8.6-6.9-15.5-15.5-15.5z" ' +
-      'fill="#FFFFFF" stroke="' + contour + '" stroke-width="' + epaisseur + '"' + pointilles + '/>' +
-      iconeCategorieSvg(couleurIcone, idCat, 8, 6, 18) +
+      corps + iconeCategorieSvg(couleurIcone, idCat, 8.5, 8, 17) +
       '</svg>';
+  }
+
+  /* Fenêtre de choix du style des épingles (réglages de la carte). */
+  function ouvrirChoixEpingles() {
+    var c = categorie('restaurant');
+    var h = '<div class="bulle-entete"><span class="bulle-nom">Style des épingles</span></div>' +
+            '<div class="choix-epingles">';
+    STYLES_EPINGLE.forEach(function (st) {
+      h += '<button type="button" class="choix-epingle' + (st.id === styleEpingle ? ' actif' : '') + '" data-style-epingle="' + st.id + '">' +
+           formeEpingle(c.couleur, true, c.icone || c.id, st.id) +
+           '<span>' + st.nom + '</span></button>';
+    });
+    h += '</div><div class="choix-epingles-aide">Les adresses « à tester » restent plus pâles et en pointillés.</div>';
+    document.getElementById('mini-modale-corps').innerHTML = h;
+    ouvrirMiniModale();
+  }
+
+  function appliquerStyleEpingle(id) {
+    styleEpingle = id;
+    try { localStorage.setItem(CLE_STYLE_EPINGLE, id); } catch (e) {}
+    if (carte) {
+      if (carteAmiActive) {
+        var centre = carte.getCenter(), zoom = carte.getZoom();
+        afficherCarteAmi(carteAmiActive);
+        carte.setView(centre, zoom, { animate: false });
+      } else {
+        dessinerEpingles();
+      }
+    }
   }
 
   function enregistrerCats() {
@@ -4268,10 +4344,13 @@
      La fourchette : notation de 1 à 5
   --------------------------------------------------------------- */
 
+  /* La note : un papillon (farfalle), en violet foncé. */
+  var IMAGE_NOTE = 'data:image/png;base64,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';
+
   function fourchette(pleine, taille) {
     var t = taille || 15;
-    return '<img class="ravioli ' + (pleine ? 'pleine' : 'creuse') + '" src="ravioli.png" alt="" ' +
-           'width="' + t + '" height="' + t + '" aria-hidden="true">';
+    return '<img class="ravioli ' + (pleine ? 'pleine' : 'creuse') + '" src="' + IMAGE_NOTE + '" alt="" ' +
+           'width="' + Math.round(t * 1.206) + '" height="' + t + '" aria-hidden="true">';
   }
 
   function rangFourchettes(note) {
@@ -8184,6 +8263,13 @@
   document.getElementById('onglet-profil-mobile').addEventListener('click', ouvrirProfil);
   document.getElementById('profil-notifs-bouton').addEventListener('click', afficherNotifications);
   document.getElementById('btn-notifs-carte').addEventListener('click', afficherNotifications);
+  document.getElementById('btn-epingles').addEventListener('click', ouvrirChoixEpingles);
+  document.getElementById('mini-modale-corps').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-style-epingle]');
+    if (!b) return;
+    appliquerStyleEpingle(b.getAttribute('data-style-epingle'));
+    fermerMiniModale();
+  });
   document.getElementById('cat-ajouter').addEventListener('click', ajouterCat);
   document.getElementById('cat-nom').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') ajouterCat();
@@ -8420,6 +8506,8 @@
     theme = localStorage.getItem(CLE_THEME) || 'clair';
     fondActif = localStorage.getItem(CLE_FOND) || 'voyager';
     montrerNoms = localStorage.getItem(CLE_NOMS) === '1';
+    var se = localStorage.getItem(CLE_STYLE_EPINGLE);
+    if (se && STYLES_EPINGLE.some(function (x) { return x.id === se; })) styleEpingle = se;
     var vv = localStorage.getItem(CLE_VILLES);
     villes = vv ? JSON.parse(vv) : [];
     if (!Array.isArray(villes)) villes = [];
