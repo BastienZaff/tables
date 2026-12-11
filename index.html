@@ -1490,7 +1490,7 @@
   }
   .mini-modale-fermer:hover { background: var(--pastille-forte); color: var(--texte); }
 
-  .choix-epingles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 10px; }
+  .choix-epingles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0 10px; }
   .choix-epingle {
     display: flex; flex-direction: column; align-items: center; gap: 4px;
     padding: 8px 2px 6px;
@@ -1498,7 +1498,7 @@
     border: 1.5px solid var(--ligne);
     border-radius: 14px;
     cursor: pointer;
-    font-family: var(--label); font-weight: 700; font-size: 11.5px;
+    font-family: var(--label); font-weight: 700; font-size: 11px;
     color: var(--texte);
   }
   .choix-epingle svg { display: block; width: 40px; height: 49px; }
@@ -2221,7 +2221,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v165</span>
+        <span class="version" id="version">v166</span>
       </header>
 
       <div class="filtres">
@@ -3967,12 +3967,14 @@
     { id: 'contour', nom: 'Contour' },
     { id: 'halo',    nom: 'Halo' },
     { id: 'anneaux', nom: 'Anneaux' },
-    { id: 'epure',   nom: 'Épuré' }
+    { id: 'epure',   nom: 'Épuré' },
+    { id: 'fonce',   nom: 'Foncé' }
   ];
   var CLE_STYLE_EPINGLE = 'tables:style-epingles';
   var styleEpingle = 'contour';
 
   var FORME_EPINGLE = 'M17 1.5C8.4 1.5 1.5 8.4 1.5 17c0 5 2.5 8.6 6 11.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5c3.5-2.6 6-6.2 6-11.2c0-8.6-6.9-15.5-15.5-15.5z';
+  var POINTE_EPINGLE = 'M7.5 28.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5A15.5 15.5 0 0 1 7.5 28.2z';
   var QUEUE_EPINGLE = 'M7.5 28.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5';
 
   /* Quatre formes au choix (réglage de la carte). Toutes gardent la couleur de
@@ -3987,6 +3989,16 @@
     var trait = ' stroke="' + contour + '" stroke-width="1.4"' + pointilles;
     var cercle = '<circle cx="17" cy="16.5" r="11.6" fill="#FFFFFF"' + trait + '/>';
     var corps;
+
+    if (style === 'fonce') {
+      /* Anneau épais, centre blanc, pointe pleine (couleur franche) */
+      var anneau = testee ? couleur : melangerBlanc(couleur, 0.45);
+      return '<svg width="34" height="42" viewBox="0 0 34 42" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
+        '<path d="' + POINTE_EPINGLE + '" fill="' + anneau + '" stroke="' + anneau + '" stroke-width="1" stroke-linejoin="round"/>' +
+        '<circle cx="17" cy="17" r="15.5" fill="#FFFFFF" stroke="' + anneau + '" stroke-width="3.2"' + pointilles + '/>' +
+        iconeCategorieSvg(couleurIcone, idCat, 8, 7, 18) +
+        '</svg>';
+    }
 
     if (style === 'halo') {
       corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"/>' +
