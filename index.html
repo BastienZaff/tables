@@ -72,6 +72,9 @@
     overscroll-behavior: none;
     overflow: hidden;
   }
+  /* iPhone : sans ça, la page entière peut se décaler vers le haut (bande vide
+     en bas) après l'ouverture du clavier ou un changement d'orientation. */
+  body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; }
   /* Les zones qui défilent ne doivent jamais « passer la main » à la page :
      sinon, en bout de liste, tout l'écran rebondit (trackpad Mac). */
   .panneau, .liste, .feuille, .volet, .volet-corps { overscroll-behavior: contain; }
@@ -588,7 +591,8 @@
     min-width: 0;
   }
   .ami-carte-banniere > button {
-    background: var(--accent-doux);
+    /* violet clair, mais opaque (la teinte douce seule laisse voir la carte) */
+    background: linear-gradient(var(--accent-doux), var(--accent-doux)), var(--surface);
     flex: none;
     gap: 5px;
     padding: 9px 14px 9px 10px;
@@ -2222,7 +2226,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v167</span>
+        <span class="version" id="version">v168</span>
       </header>
 
       <div class="filtres">
@@ -8281,6 +8285,17 @@
   document.getElementById('onglet-profil-mobile').addEventListener('click', ouvrirProfil);
   document.getElementById('profil-notifs-bouton').addEventListener('click', afficherNotifications);
   document.getElementById('btn-notifs-carte').addEventListener('click', afficherNotifications);
+  /* iPhone : remet la page à sa place quand le clavier se ferme, qu'on tourne
+     l'écran ou qu'on revient dans l'appli. */
+  (function () {
+    function recaler() { try { window.scrollTo(0, 0); } catch (e) {} }
+    window.addEventListener('focusout', function () { setTimeout(recaler, 120); setTimeout(recaler, 500); });
+    window.addEventListener('orientationchange', function () { setTimeout(recaler, 300); });
+    window.addEventListener('pageshow', recaler);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) recaler(); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(recaler, 100); });
+  })();
+
   majIconeBoutonEpingles();
   document.getElementById('btn-epingles').addEventListener('click', ouvrirChoixEpingles);
   document.getElementById('mini-modale-corps').addEventListener('click', function (e) {
