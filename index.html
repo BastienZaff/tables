@@ -1490,7 +1490,7 @@
   }
   .mini-modale-fermer:hover { background: var(--pastille-forte); color: var(--texte); }
 
-  .choix-epingles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0 10px; }
+  .choix-epingles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 8px 0 12px; }
   .choix-epingle {
     display: flex; flex-direction: column; align-items: center; gap: 4px;
     padding: 8px 2px 6px;
@@ -1498,10 +1498,10 @@
     border: 1.5px solid var(--ligne);
     border-radius: 14px;
     cursor: pointer;
-    font-family: var(--label); font-weight: 700; font-size: 11px;
+    font-family: var(--label); font-weight: 700; font-size: 12.5px;
     color: var(--texte);
   }
-  .choix-epingle svg { display: block; width: 40px; height: 49px; }
+  .choix-epingle svg { display: block; width: 48px; height: 59px; }
   .choix-epingle.actif { border-color: var(--accent); background: var(--accent-doux); color: var(--accent); }
   .choix-epingles-aide { font-family: var(--body); font-size: 12px; color: var(--texte-doux); }
   .mini-modale-corps { padding-right: 6px; }
@@ -2059,7 +2059,8 @@
   .languette-profil {
     position: fixed;
     right: 0;
-    top: 50%;
+    /* centrée, mais jamais plus haut que la pile de boutons de la carte */
+    top: min(max(50%, 430px), calc(100% - 80px));
     transform: translateY(-50%);
     z-index: 900;
     width: 42px;
@@ -2221,7 +2222,7 @@
           </button>
         </div>
         <img class="logo" src="logo.png" alt="Dévoreur">
-        <span class="version" id="version">v166</span>
+        <span class="version" id="version">v167</span>
       </header>
 
       <div class="filtres">
@@ -2281,9 +2282,7 @@
       <div class="commandes-repliables" id="commandes-repliables">
         <button class="commande" id="btn-theme" title="Clair ou sombre" aria-label="Basculer clair ou sombre"></button>
         <button class="commande" id="btn-fond" title="Style de carte" aria-label="Changer le style de carte"></button>
-        <button class="commande" id="btn-epingles" title="Style des épingles" aria-label="Choisir le style des épingles">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5c-.4 0-5.5-5.2-5.5-10.2a5.5 5.5 0 0 1 11 0c0 5-5.1 10.2-5.5 10.2z"/><circle cx="12" cy="11" r="2.2"/></svg>
-        </button>
+        <button class="commande" id="btn-epingles" title="Style des épingles" aria-label="Choisir le style des épingles"></button>
         <button class="commande" id="btn-noms" title="Afficher les noms sur la carte" aria-label="Afficher ou masquer les noms sur la carte" aria-pressed="false">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>
         </button>
@@ -3965,57 +3964,53 @@
   /* La pointe pleine : sous le cercle de la tête, de chaque côté jusqu'à la pointe */
   var STYLES_EPINGLE = [
     { id: 'contour', nom: 'Contour' },
-    { id: 'halo',    nom: 'Halo' },
-    { id: 'anneaux', nom: 'Anneaux' },
-    { id: 'epure',   nom: 'Épuré' },
     { id: 'fonce',   nom: 'Foncé' }
   ];
   var CLE_STYLE_EPINGLE = 'tables:style-epingles';
   var styleEpingle = 'contour';
 
+  /* Silhouette commune aux deux styles (même taille, même pointe). */
   var FORME_EPINGLE = 'M17 1.5C8.4 1.5 1.5 8.4 1.5 17c0 5 2.5 8.6 6 11.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5c3.5-2.6 6-6.2 6-11.2c0-8.6-6.9-15.5-15.5-15.5z';
-  var POINTE_EPINGLE = 'M7.5 28.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5A15.5 15.5 0 0 1 7.5 28.2z';
-  var QUEUE_EPINGLE = 'M7.5 28.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5';
 
-  /* Quatre formes au choix (réglage de la carte). Toutes gardent la couleur de
-     la catégorie, et la différence entre adresse testée (couleur franche) et
-     à tester (plus pâle, pointillé). */
+  /* Deux formes au choix (réglage de la carte), toutes deux à la couleur de la
+     catégorie. Adresse testée : couleur franche ; à tester : plus pâle et
+     pointillé. */
   function formeEpingle(couleur, testee, idCat, style) {
     style = style || styleEpingle;
-    var contour = testee ? couleur : melangerBlanc(couleur, 0.4);
     var couleurIcone = testee ? couleur : melangerBlanc(couleur, 0.3);
-    var fond = melangerBlanc(couleur, testee ? 0.55 : 0.7);
-    var pointilles = testee ? '' : ' stroke-dasharray="2.6,2"';
-    var trait = ' stroke="' + contour + '" stroke-width="1.4"' + pointilles;
-    var cercle = '<circle cx="17" cy="16.5" r="11.6" fill="#FFFFFF"' + trait + '/>';
     var corps;
 
     if (style === 'fonce') {
-      /* Anneau épais, centre blanc, pointe pleine (couleur franche) */
-      var anneau = testee ? couleur : melangerBlanc(couleur, 0.45);
-      return '<svg width="34" height="42" viewBox="0 0 34 42" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
-        '<path d="' + POINTE_EPINGLE + '" fill="' + anneau + '" stroke="' + anneau + '" stroke-width="1" stroke-linejoin="round"/>' +
-        '<circle cx="17" cy="17" r="15.5" fill="#FFFFFF" stroke="' + anneau + '" stroke-width="3.2"' + pointilles + '/>' +
-        iconeCategorieSvg(couleurIcone, idCat, 8, 7, 18) +
-        '</svg>';
-    }
-
-    if (style === 'halo') {
-      corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"/>' +
-              '<path d="' + QUEUE_EPINGLE + '" fill="none"' + trait + ' stroke-linecap="round"/>' + cercle;
-    } else if (style === 'anneaux') {
-      corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"/>' +
-              '<circle cx="17" cy="16.7" r="13.45" fill="none" stroke="#FFFFFF" stroke-width="0.7"/>' +
-              '<circle cx="17" cy="16.7" r="12.1" fill="#FFFFFF"/>';
-    } else if (style === 'epure') {
-      corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"/>' + cercle;
+      /* Même silhouette que « Contour » : toute la forme dans la couleur,
+         puis un grand disque blanc au centre (anneau épais + pointe pleine). */
+      var anneau = testee ? couleur : melangerBlanc(couleur, 0.4);
+      corps = '<path d="' + FORME_EPINGLE + '" fill="' + anneau + '"/>' +
+              '<circle cx="17" cy="16.6" r="12" fill="#FFFFFF"/>';
+      if (!testee) {
+        /* à tester : l'anneau est découpé en pointillés */
+        corps += '<circle cx="17" cy="16.6" r="13.75" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-dasharray="1.8,4.2"/>';
+      }
     } else {
-      corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"' + trait + '/>' + cercle;
+      var contour = testee ? couleur : melangerBlanc(couleur, 0.4);
+      var fond = melangerBlanc(couleur, testee ? 0.55 : 0.7);
+      var trait = ' stroke="' + contour + '" stroke-width="1.4"' + (testee ? '' : ' stroke-dasharray="2.6,2"');
+      corps = '<path d="' + FORME_EPINGLE + '" fill="' + fond + '"' + trait + '/>' +
+              '<circle cx="17" cy="16.5" r="11.6" fill="#FFFFFF"' + trait + '/>';
     }
 
     return '<svg width="34" height="42" viewBox="0 0 34 42" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
       corps + iconeCategorieSvg(couleurIcone, idCat, 8.5, 8, 17) +
       '</svg>';
+  }
+
+  /* Le bouton des réglages montre l'épingle actuellement choisie. */
+  function majIconeBoutonEpingles() {
+    var bouton = document.getElementById('btn-epingles');
+    if (!bouton) return;
+    var c = categorie('restaurant');
+    bouton.innerHTML = formeEpingle(c.couleur, true, c.icone || c.id);
+    var svg = bouton.querySelector('svg');
+    if (svg) { svg.setAttribute('width', '22'); svg.setAttribute('height', '27'); }
   }
 
   /* Fenêtre de choix du style des épingles (réglages de la carte). */
@@ -4036,6 +4031,7 @@
   function appliquerStyleEpingle(id) {
     styleEpingle = id;
     try { localStorage.setItem(CLE_STYLE_EPINGLE, id); } catch (e) {}
+    majIconeBoutonEpingles();
     if (carte) {
       if (carteAmiActive) {
         var centre = carte.getCenter(), zoom = carte.getZoom();
@@ -4606,6 +4602,7 @@
   }
 
   function dessinerEpingles() {
+    majIconeBoutonEpingles();
     coucheEpingles.clearLayers();
     epingles = {};
     marqueursNoms = [];
@@ -8276,6 +8273,7 @@
   document.getElementById('onglet-profil-mobile').addEventListener('click', ouvrirProfil);
   document.getElementById('profil-notifs-bouton').addEventListener('click', afficherNotifications);
   document.getElementById('btn-notifs-carte').addEventListener('click', afficherNotifications);
+  majIconeBoutonEpingles();
   document.getElementById('btn-epingles').addEventListener('click', ouvrirChoixEpingles);
   document.getElementById('mini-modale-corps').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-style-epingle]');
