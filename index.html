@@ -3987,8 +3987,16 @@
       corps = '<path d="' + FORME_EPINGLE + '" fill="' + anneau + '"/>' +
               '<circle cx="17" cy="16.6" r="12" fill="#FFFFFF"/>';
       if (!testee) {
-        /* à tester : l'anneau est découpé en pointillés */
-        corps += '<circle cx="17" cy="16.6" r="13.75" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-dasharray="1.8,4.2"/>';
+        /* à tester : vrais pointillés réguliers le long de la silhouette (rognés pour
+           garder exactement la même taille que « Contour »), pointe pâle pleine */
+        var idForme = 'forme-' + (compteurFiltresEpingle++);
+        corps = '<defs><clipPath id="' + idForme + '"><path d="' + FORME_EPINGLE + '"/></clipPath></defs>' +
+                '<g clip-path="url(#' + idForme + ')">' +
+                '<path d="' + FORME_EPINGLE + '" fill="' + melangerBlanc(couleur, 0.82) + '"/>' +
+                '<path d="M7.5 28.2c3 2.2 5.8 5.3 8.7 10.5c0.3 0.5 1.3 0.5 1.6 0c2.9-5.2 5.7-8.3 8.7-10.5A15.5 15.5 0 0 1 7.5 28.2z" fill="' + anneau + '"/>' +
+                '<path d="' + FORME_EPINGLE + '" fill="none" stroke="' + anneau + '" stroke-width="6" stroke-dasharray="3.2,2.6"/>' +
+                '<circle cx="17" cy="16.6" r="12" fill="#FFFFFF"/>' +
+                '</g>';
       }
     } else {
       var contour = testee ? couleur : melangerBlanc(couleur, 0.4);
